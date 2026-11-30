@@ -40,7 +40,7 @@ test('la interfaz permite arquear, muestra diferencias y bloquea acciones tras c
   assert.match(html,/id="medrano-cash-closing-digital"/);
   assert.match(app,/function openMedranoCashClosingDialog\(/);
   assert.match(app,/function saveMedranoCashClosing\(/);
-  assert.match(app,/db\.rpc\('cerrar_caja_medrano_diaria_digital'/);
+  assert.match(app,/db\.rpc\('arqueo_contado_v93'/);
   assert.match(app,/currentRole\(\)!=='administrador'/);
   assert.match(app,/closing\?'<span class="preparation-badge preparation-listo">Caja cerrada<\/span>'/);
   assert.match(app,/medranoCashClosingMarkup\(closing\)/);
