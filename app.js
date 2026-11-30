@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.91';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.93';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.91';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.93';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.91';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.93';
 
-const APP_VERSION='3.26.91';
+const APP_VERSION='3.26.93';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -2446,7 +2446,7 @@ function openMedranoPaymentDialog(order){
   if(!order?.multiple||!state.medranoCajaReady)return;
   const patient=state.medranoPatients.find(p=>String(p.id)===String(order.paciente_id));
   const balance=Number(patient?.saldo_tokens)||0,total=Number(order.tokens_total)||0,missing=Math.max(total-balance,0);
-  state.pendingMedranoPayment={order,missing};
+  state.pendingMedranoPayment={order,missing,total,patientId:order.paciente_id};
   $('medrano-payment-title').textContent='Cobrar comanda';
   $('medrano-payment-summary').innerHTML=`<strong>${escapeHtml(order.paciente_nombre||medranoPatientName(patient))}</strong><br>${formatTokens(total)} · saldo actual ${formatTokens(balance)}<br>${missing?`A cobrar: <strong>${formatMoney(missing*1000)}</strong> (${formatTokens(missing)})`:'Se pagará completamente con el saldo de Tokens.'}`;
   $('medrano-payment-method-field').hidden=missing<=0;
@@ -2456,7 +2456,7 @@ function openMedranoPaymentDialog(order){
 }
 async function confirmMedranoPayment(){
   const pending=state.pendingMedranoPayment;if(!pending)return;
-  const q=await db.rpc('pagar_comanda_multiproducto',{p_id:pending.order.id,p_medio:pending.missing>0?$('medrano-payment-method').value:null});
+  const q=await db.rpc('cobrar_comanda_v93',{p_id:pending.order.id,p_paciente:pending.patientId,p_total:pending.total,p_faltante:pending.missing,p_medio:pending.missing>0?$('medrano-payment-method').value:null});
   if(q.error)throw q.error;
   state.pendingMedranoPayment=null;closeDialog('medrano-payment-dialog');await refreshMedranoModules('orders','cash','patients');
 }
@@ -2785,42 +2785,45 @@ function medranoCashClosingMarkup(closing){
   return `<section class="panel caja-closing-card"><div class="stock-section-head"><div><h3 class="status-heading-completed">Arqueo realizado</h3><p class="muted">${new Date(closing.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})} · ${escapeHtml(user?.nombre||user?.email||'Administrador')}</p></div><span class="preparation-badge preparation-listo">Caja cerrada</span></div><div class="stock-table-wrap"><table class="stock-table caja-closing-table"><thead><tr><th>Medio</th><th>Esperado</th><th>Real</th><th>Diferencia</th></tr></thead><tbody><tr><td>Efectivo</td><td>${formatMoney(closing.efectivo_esperado)}</td><td><strong>${formatMoney(closing.efectivo_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_efectivo)}</td></tr><tr><td>${closing.digital_diario?'Digital del día':'Digital (arqueo anterior)'}</td><td>${formatMoney(closing.digital_esperado)}</td><td><strong>${formatMoney(closing.digital_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_digital)}</td></tr></tbody></table></div>${closing.observaciones?`<p class="caja-closing-notes"><strong>Observaciones:</strong> ${escapeHtml(closing.observaciones)}</p>`:''}</section>`;
 }
 function openMedranoCashDialog(){
+  intentosCajaAbiertos.delete('registrar_movimiento_caja');
   $('medrano-cash-type').value='ingreso';$('medrano-cash-method').value='efectivo';$('medrano-cash-amount').value='';$('medrano-cash-concept').value='';$('medrano-cash-dialog').showModal();
 }
 function updateMedranoCashClosingDifference(){
-  const expected=medranoCashDaySummary(medranoCashTodayKey());
-  const cash=medranoMoneyInputNumber($('medrano-cash-closing-cash').value),digital=medranoMoneyInputNumber($('medrano-cash-closing-digital').value);
-  const cashDifference=Number.isFinite(cash)?cash-expected.efectivo.final:0;
-  const digitalDifference=Number.isFinite(digital)?digital-expected.digital.final:0;
-  $('medrano-cash-closing-difference').innerHTML=`Diferencia de Efectivo: <strong>${medranoCashDifference(cashDifference)}</strong><br>Diferencia Digital del día: <strong>${medranoCashDifference(digitalDifference)}</strong>`;
+  $('medrano-cash-closing-difference').textContent='Las diferencias se calculan en la base al confirmar y quedan en el historial.';
 }
 function openMedranoCashClosingDialog(){
   if(currentRole()!=='administrador')return;
-  const todayKey=medranoCashTodayKey(),summary=medranoCashDaySummary(todayKey);
+  const todayKey=medranoCashTodayKey();
   state.medranoCashClosingDay=todayKey;
   if(medranoCashClosingForDay(todayKey)){alert('La Caja de hoy ya fue cerrada.');return}
-  $('medrano-cash-closing-expected').innerHTML=`Esperado en Efectivo: <strong>${formatMoney(summary.efectivo.final)}</strong><br>Digital esperado del día: <strong>${formatMoney(summary.digital.final)}</strong>`;
-  setMedranoMoneyInput($('medrano-cash-closing-cash'),Math.max(summary.efectivo.final,0));
-  setMedranoMoneyInput($('medrano-cash-closing-digital'),Math.max(summary.digital.final,0));
+  $('medrano-cash-closing-expected').textContent='Contá el efectivo y verificá los ingresos digitales de hoy.';
+  $('medrano-cash-closing-cash').value='';
+  $('medrano-cash-closing-digital').value='';
   $('medrano-cash-closing-notes').value='';updateMedranoCashClosingDifference();$('medrano-cash-closing-dialog').showModal();
 }
 async function saveMedranoCashClosing(){
   if(state.medranoCashClosingDay!==medranoCashTodayKey())throw new Error('Cambió el día. Cerrá esta ventana y volvé a abrir el arqueo.');
+  if(!$('medrano-cash-closing-cash').value.trim()||!$('medrano-cash-closing-digital').value.trim())throw new Error('Completá ambos importes contados, incluso si son cero.');
   const cash=medranoMoneyInputNumber($('medrano-cash-closing-cash').value),digital=medranoMoneyInputNumber($('medrano-cash-closing-digital').value);
   if(!Number.isFinite(cash)||cash<0||!Number.isFinite(digital)||digital<0)throw new Error('Ingresá los montos reales de Efectivo y Digital.');
   if(!confirm('¿Confirmar el arqueo y cerrar la Caja de hoy? Después no podrán registrarse más movimientos durante esta jornada.'))return;
-  const q=await db.rpc('cerrar_caja_medrano_diaria_digital',{p_efectivo_real:cash,p_digital_real:digital,p_fecha:state.medranoCashClosingDay,p_observaciones:$('medrano-cash-closing-notes').value.trim()||null});
+  const q=await db.rpc('arqueo_contado_v93',{p_efectivo_real:cash,p_digital_real:digital,p_fecha:state.medranoCashClosingDay,p_observaciones:$('medrano-cash-closing-notes').value.trim()||null});
   if(q.error)throw q.error;closeDialog('medrano-cash-closing-dialog');await refreshMedranoModules('cash');
 }
+const intentosCajaAbiertos=new Map();
 async function registrarCajaConReintento(operacion,datos){
-  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(datos)));
-  const firma=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-  const clave=['rainbows-caja-v91',state.session.user.id,operacion,firma].join(':');
-  let intento=localStorage.getItem(clave);
-  if(!intento){intento=crypto.randomUUID();localStorage.setItem(clave,intento)}
-  const respuesta=await db.rpc('registrar_caja_v91',{p_intento:intento,p_operacion:operacion,p_datos:datos});
-  if(!respuesta.error)localStorage.removeItem(clave);
-  return respuesta;
+  let intento=intentosCajaAbiertos.get(operacion);
+  if(!intento){intento=crypto.randomUUID();intentosCajaAbiertos.set(operacion,intento)}
+  const args={p_intento:intento,p_operacion:operacion,p_datos:datos,p_anterior:null};
+  let resultado=await db.rpc('registrar_caja_v93',args);
+  while(!resultado.error && resultado.data?.anterior){
+    const numero=resultado.data.anterior;
+    if(!confirm('Ya existe el comprobante '+numero+' con estos datos. Si es el mismo pago, cancelá. ¿Confirmás que recibiste o entregaste el dinero de una NUEVA operación?')){
+      throw new Error('No se agregó otro movimiento. Comprobante anterior: '+numero);
+    }
+    args.p_anterior=numero;resultado=await db.rpc('registrar_caja_v93',args);
+  }
+  return resultado;
 }
 async function saveMedranoCashMovement(){
   const amount=medranoMoneyInputNumber($('medrano-cash-amount').value),concept=$('medrano-cash-concept').value.trim();
@@ -2830,6 +2833,7 @@ async function saveMedranoCashMovement(){
 }
 function updateMedranoCreditTotal(){$('medrano-credit-total').textContent=`Importe: ${formatMoney((Number($('medrano-credit-tokens').value)||0)*1000)}`}
 function openMedranoCreditDialog(){
+  intentosCajaAbiertos.delete('acreditar_tokens_paciente');
   $('medrano-credit-patient').innerHTML='<option value="">Seleccionar paciente</option>'+state.medranoPatients.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(medranoPatientName(p))} · saldo ${formatTokens(p.saldo_tokens)}</option>`).join('');
   $('medrano-credit-tokens').value='';$('medrano-credit-method').value='efectivo';$('medrano-credit-detail').value='';updateMedranoCreditTotal();$('medrano-credit-dialog').showModal();
 }
