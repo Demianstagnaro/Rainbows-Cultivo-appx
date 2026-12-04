@@ -1,13 +1,30 @@
 import {palestinaCashMoneyInput,palestinaCashToday,palestinaCashMonthShift} from './palestina-cash.js?v=3.26.87';
 export const payrollTypes={produccion:'Por producción',mensual:'Sueldo mensual',completa:'Jornada completa',media:'Media jornada',horas:'Por horas',sabado:'Guardia sábado (2 h)',domingo:'Guardia domingo / feriado (2 h)',ausente:'Ausente'};
+// Las tarifas tienen dos decimales y las unidades de producción, tres.
+function scaledInteger(value,scale){
+ const number=Number(value);
+ return Number.isSafeInteger(Math.round(number*scale))?BigInt(Math.round(number*scale)):null;
+}
+function roundedAmount(numerator,denominator){
+ if(denominator<=0n)return NaN;
+ return Number((2n*numerator+denominator)/(2n*denominator))/100;
+}
 export function payrollEstimate(t,type,hours){
  const day=Number(t.jornada),base=Number(t.horas);
  if(type==='mensual')return {hours:0,amount:day};
  const h=type==='completa'?base:type==='media'?base/2:type==='horas'?Number(hours):type==='ausente'?0:2;
- const calculated=type==='sabado'?(t.sabado==null?day/base*2*1.5:Number(t.sabado)):type==='domingo'?(t.domingo==null?day/base*2*2:Number(t.domingo)):day/base*h;
- return {hours:h,amount:Math.round((calculated+Number.EPSILON)*100)/100};
+ if(type==='completa')return {hours:h,amount:day};
+ const cents=scaledInteger(day,100),baseUnits=scaledInteger(base,100);
+ if(cents===null||baseUnits===null||baseUnits<=0n)return {hours:h,amount:NaN};
+ if(type==='media')return {hours:h,amount:roundedAmount(cents,2n)};
+ if((type==='sabado'||type==='domingo')&&t[type]!=null)return {hours:h,amount:Number(t[type])};
+ const units=type==='sabado'?300n:type==='domingo'?400n:scaledInteger(h,100);
+ return {hours:h,amount:units===null?NaN:roundedAmount(cents*units,baseUnits)};
 }
-export function payrollProductionAmount(units,price){return Math.round((Number(units)*Number(price)+Number.EPSILON)*100)/100}
+export function payrollProductionAmount(units,price){
+ const quantity=scaledInteger(units,1000),cents=scaledInteger(price,100);
+ return quantity===null||cents===null?NaN:roundedAmount(quantity*cents,1000n);
+}
 export function payrollSummary(employees,records){
  return employees.map(e=>{
   const rows=records.filter(r=>r.empleado_id===e.id&&!r.anulado_at);let accrued=0,paid=0,adjustments=0;

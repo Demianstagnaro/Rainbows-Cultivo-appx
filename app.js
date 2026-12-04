@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.94';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.95';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.94';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.95';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.94';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.95';
 
-const APP_VERSION='3.26.94';
+const APP_VERSION='3.26.95';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -2289,7 +2289,8 @@ function openMedranoMultiDialog(order=null){
   if(!state.medranoCajaReady){alert('Primero aplicá la migración V3.24.0 de Caja y Tokens en Supabase.');return}
   if(order?.estado==='dispensada'||order?.pago_estado==='historica'){alert('La comanda ya está cerrada.');return}
   if(order?.pago_estado==='pagada'){alert('Una comanda pagada no se puede editar. Si necesitás cancelarla, eliminála y los Tokens volverán al saldo del paciente.');return}
-  const pending=JSON.parse(sessionStorage.getItem(medranoOrderAttemptKey())||'null');
+  let pending;
+  try{pending=pendingMedranoOrder()}catch{alert('No se pudo leer el guardado pendiente del navegador. Revisá el almacenamiento antes de continuar.');return}
   if(pending && order){alert('Abrí Nueva comanda para confirmar primero el guardado pendiente.');return}
   state.editMedranoMultiOrder=order;
   state.medranoCreateAttempt=pending;
@@ -2313,6 +2314,23 @@ function openMedranoMultiDialog(order=null){
   $('medrano-multi-dialog').showModal();
 }
 function medranoOrderAttemptKey(){return 'rainbows.comanda.v94.'+state.session.user.id}
+function pendingMedranoOrder(){
+  const key=medranoOrderAttemptKey();
+  const old=sessionStorage.getItem(key);
+  if(old){
+    const attempt=JSON.parse(old);
+    localStorage.setItem(key+':'+attempt.p_solicitud,old);
+    sessionStorage.removeItem(key);
+  }
+  for(let i=0;i<localStorage.length;i++){
+    const name=localStorage.key(i);
+    if(name?.startsWith(key+':')){
+      const attempt=JSON.parse(localStorage.getItem(name));
+      if(attempt)return attempt;
+    }
+  }
+  return null;
+}
 function setMedranoCreatePending(pending){
   for(const id of ['medrano-multi-patient','medrano-multi-date','medrano-multi-add']) $(id).disabled=pending;
   $('medrano-multi-lines').inert=pending;
@@ -2329,20 +2347,20 @@ async function confirmMedranoCreate(){
   if(result.error){
     // Un error de PostgreSQL confirma que la transacción falló.
     if(/^[0-9A-Z]{5}$/.test(result.error.code||'')&&!/^(08|57)/.test(result.error.code)){
-      sessionStorage.removeItem(medranoOrderAttemptKey());
+      localStorage.removeItem(medranoOrderAttemptKey()+':'+attempt.p_solicitud);
       state.medranoCreateAttempt=null;
       setMedranoCreatePending(false);
       throw result.error;
     }
     if(result.error.code==='PGRST202'){
-      sessionStorage.removeItem(medranoOrderAttemptKey());
+      localStorage.removeItem(medranoOrderAttemptKey()+':'+attempt.p_solicitud);
       state.medranoCreateAttempt=null;
       setMedranoCreatePending(false);
       throw new Error('Falta instalar el SQL de la versión 3.26.87.');
     }
     throw new Error('No se pudo confirmar si se guardó. Tocá Reintentar guardado.');
   }
-  sessionStorage.removeItem(medranoOrderAttemptKey());
+  localStorage.removeItem(medranoOrderAttemptKey()+':'+attempt.p_solicitud);
   state.medranoCreateAttempt=null;
   setMedranoCreatePending(false);
 }
@@ -2375,11 +2393,12 @@ async function saveMedranoMultiOrder(){
   }
   const values={p_paciente:patient,p_fecha:$('medrano-multi-date').value,p_items:items};
   if(state.editMedranoMultiOrder){
-    const q=await db.rpc('guardar_comanda_multiproducto',{p_id:state.editMedranoMultiOrder.id,...values});
+    const q=await db.rpc('editar_comanda_v95',{p_id:state.editMedranoMultiOrder.id,p_revision:state.editMedranoMultiOrder.revision_edicion,...values});
     if(q.error)throw q.error;
   }else{
-    state.medranoCreateAttempt={p_solicitud:crypto.randomUUID(),...values};
-    sessionStorage.setItem(medranoOrderAttemptKey(),JSON.stringify(state.medranoCreateAttempt));
+    const attempt={p_solicitud:crypto.randomUUID(),...values};
+    localStorage.setItem(medranoOrderAttemptKey()+':'+attempt.p_solicitud,JSON.stringify(attempt));
+    state.medranoCreateAttempt=attempt;
     setMedranoCreatePending(true);
     await confirmMedranoCreate();
   }
@@ -2762,11 +2781,12 @@ function medranoCashMovementDay(movement){return medranoJobDay(movement?.created
 function medranoTokenMovementDay(movement){return medranoJobDay(movement?.created_at)}
 function medranoTokenMovementsForDay(day){return (state.medranoTokenMovements||[]).filter(movement=>medranoTokenMovementDay(movement)===day)}
 function medranoCashSigned(movement){return (movement?.tipo==='ingreso'?1:-1)*Number(movement?.monto||0)}
-function medranoCashBalance(medium){if(medium==='digital')return medranoCashDaySummary(medranoCashTodayKey()).digital.final;return state.medranoCajaMovements.filter(m=>m.medio===medium).reduce((sum,m)=>sum+medranoCashSigned(m),0)}
+function medranoCashBalance(medium){return medranoCashDaySummary(medranoCashTodayKey())[medium].final}
 function medranoCashDaySummary(day){
   const rows=state.medranoCajaMovements.filter(m=>medranoCashMovementDay(m)===day);
+  const previous=(state.medranoCashClosings||[]).filter(c=>c.fecha<day).sort((a,b)=>b.fecha.localeCompare(a.fecha))[0];
   const medium=medio=>{
-    const initial=medio==='digital'?0:state.medranoCajaMovements.filter(m=>m.medio===medio&&medranoCashMovementDay(m)<day).reduce((sum,m)=>sum+medranoCashSigned(m),0);
+    const initial=medio==='digital'?0:state.medranoCajaMovements.filter(m=>m.medio===medio&&medranoCashMovementDay(m)<day&&(!previous||medranoCashMovementDay(m)>previous.fecha)).reduce((sum,m)=>sum+medranoCashSigned(m),Number(previous?.efectivo_real||0));
     const dailyRows=rows.filter(m=>medio!=='digital'||m.origen!=='arqueo');
     const income=dailyRows.filter(m=>m.medio===medio&&m.tipo==='ingreso').reduce((sum,m)=>sum+Number(m.monto||0),0);
     const expense=dailyRows.filter(m=>m.medio===medio&&m.tipo==='egreso').reduce((sum,m)=>sum+Number(m.monto||0),0);
@@ -2806,7 +2826,9 @@ function medranoCashClosingMarkup(closing){
   return `<section class="panel caja-closing-card"><div class="stock-section-head"><div><h3 class="status-heading-completed">Arqueo realizado</h3><p class="muted">${new Date(closing.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})} · ${escapeHtml(user?.nombre||user?.email||'Administrador')}</p></div><span class="preparation-badge preparation-listo">Caja cerrada</span></div><div class="stock-table-wrap"><table class="stock-table caja-closing-table"><thead><tr><th>Medio</th><th>Esperado</th><th>Real</th><th>Diferencia</th></tr></thead><tbody><tr><td>Efectivo</td><td>${formatMoney(closing.efectivo_esperado)}</td><td><strong>${formatMoney(closing.efectivo_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_efectivo)}</td></tr><tr><td>${closing.digital_diario?'Digital del día':'Digital (arqueo anterior)'}</td><td>${formatMoney(closing.digital_esperado)}</td><td><strong>${formatMoney(closing.digital_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_digital)}</td></tr></tbody></table></div>${closing.observaciones?`<p class="caja-closing-notes"><strong>Observaciones:</strong> ${escapeHtml(closing.observaciones)}</p>`:''}</section>`;
 }
 function openMedranoCashDialog(){
+  return prepararFormularioCaja('registrar_movimiento_caja',()=>{
   $('medrano-cash-type').value='ingreso';$('medrano-cash-method').value='efectivo';$('medrano-cash-amount').value='';$('medrano-cash-concept').value='';$('medrano-cash-dialog').showModal();
+  });
 }
 function updateMedranoCashClosingDifference(){
   $('medrano-cash-closing-difference').textContent='Las diferencias se calculan en la base al confirmar y quedan en el historial.';
@@ -2830,9 +2852,30 @@ async function saveMedranoCashClosing(){
   const q=await db.rpc('arqueo_contado_v93',{p_efectivo_real:cash,p_digital_real:digital,p_fecha:state.medranoCashClosingDay,p_observaciones:$('medrano-cash-closing-notes').value.trim()||null});
   if(q.error)throw q.error;closeDialog('medrano-cash-closing-dialog');await refreshMedranoModules('cash');
 }
+const aperturasCaja=new Set();
+async function prepararFormularioCaja(operacion,abrir){
+  if(aperturasCaja.has(operacion))return;
+  aperturasCaja.add(operacion);
+  try{await resolverIntentoPendiente(operacion);abrir()}
+  catch(e){alert(e.message||'Revisá la conexión antes de abrir Caja.')}
+  finally{aperturasCaja.delete(operacion)}
+}
 function fechaComprobante(creado){
   return new Date(creado).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'});
 }
+async function resolverIntentoPendiente(operacion){
+  const key='rainbows.caja.v94.'+state.session.user.id+'.'+operacion;
+  const previo=JSON.parse(sessionStorage.getItem(key)||'null');
+  if(!previo)return;
+  const consulta=await db.rpc('resolver_intento_caja_v94',{p_intento:previo.id});
+  if(consulta.error)throw new Error('Hay un movimiento anterior sin confirmar. Revisá la conexión y volvé a abrir.');
+  sessionStorage.removeItem(key);
+  const detalle=previo.datos.p_tokens!=null?previo.datos.p_tokens+' Tokens':formatMoney(previo.datos.p_monto);
+  alert(consulta.data.numero
+    ?`El movimiento anterior de ${detalle} quedó registrado con comprobante ${consulta.data.numero} el ${fechaComprobante(consulta.data.creado)}.`
+    :`El movimiento anterior de ${detalle} no llegó a registrarse y quedó anulado. Cargalo de nuevo si corresponde.`);
+}
+
 async function registrarCajaConReintento(operacion,datos){
   const key='rainbows.caja.v94.'+state.session.user.id+'.'+operacion;
   const previo=JSON.parse(sessionStorage.getItem(key)||'null');
@@ -2854,7 +2897,11 @@ async function registrarCajaConReintento(operacion,datos){
       if(/^[0-9A-Z]{5}$/.test(resultado.error.code||'')&&!/^(08|57)/.test(resultado.error.code))sessionStorage.removeItem(key);
       return resultado;
     }
-    if(resultado.data?.numero){sessionStorage.removeItem(key);return resultado}
+    if(resultado.data?.numero){
+      sessionStorage.removeItem(key);
+      if(resultado.data.reutilizado)alert('El movimiento ya estaba registrado. Comprobante '+resultado.data.numero+' del '+fechaComprobante(resultado.data.creado)+'.');
+      return resultado;
+    }
     const numero=resultado.data?.anterior;
     if(!numero)throw new Error('No se pudo confirmar el comprobante. Volvé a intentar.');
     if(!confirm(`Ya existe el comprobante ${numero} del ${fechaComprobante(resultado.data.creado)}. ¿Confirmás que es una NUEVA operación por el mismo importe?`)){
@@ -2872,8 +2919,10 @@ async function saveMedranoCashMovement(){
 }
 function updateMedranoCreditTotal(){$('medrano-credit-total').textContent=`Importe: ${formatMoney((Number($('medrano-credit-tokens').value)||0)*1000)}`}
 function openMedranoCreditDialog(){
+  return prepararFormularioCaja('acreditar_tokens_paciente',()=>{
   $('medrano-credit-patient').innerHTML='<option value="">Seleccionar paciente</option>'+state.medranoPatients.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(medranoPatientName(p))} · saldo ${formatTokens(p.saldo_tokens)}</option>`).join('');
   $('medrano-credit-tokens').value='';$('medrano-credit-method').value='efectivo';$('medrano-credit-detail').value='';updateMedranoCreditTotal();$('medrano-credit-dialog').showModal();
+  });
 }
 async function saveMedranoCredit(){
   const patient=$('medrano-credit-patient').value,tokens=Number($('medrano-credit-tokens').value);
@@ -2916,10 +2965,10 @@ async function saveMedranoCatalogProduct(){
 function renderMedranoPriceList(medranoNav,bindModuleNav){
   $('screen-title').textContent='Lista de precios';
   if(!state.medranoPriceListReady){app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2></div></section><section class="panel error-panel"><strong>Falta actualizar el catálogo de productos.</strong><p>Aplicá la migración V3.25.1 en Supabase y luego tocá Reintentar.</p><button id="medrano-retry-load" class="primary compact-button" type="button">Reintentar</button></section>`;bindModuleNav();$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};bindMedranoLoadRetry();return}
-  const prices=medranoTokenPriceRows();
-  app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2><p class="muted">Catálogo central · 1 Token = $1.000 · Rosin y Resina BHO comparten el precio por gramo · Los productos nuevos elaborados aparecen automáticamente como “Sin precio”, excepto los aceites, que se calculan según sus gramos de resina.</p></div><button id="medrano-catalog-add" class="primary compact-button" type="button">+ Agregar producto</button></section>
-  <section class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.automatic?`<br><span class="muted">${Number(p.resinGrams).toLocaleString('es-AR',{maximumFractionDigits:3})} g de resina por unidad</span>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="number" min="0" step="0.01" value="${p.tokens}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span>':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
-  bindModuleNav();bindStockTableTools(app);$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};$('medrano-catalog-add').onclick=openMedranoCatalogDialog;
+  const prices=medranoTokenPriceRows(),editable=currentRole()==='administrador';
+  app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2><p class="muted">Catálogo central · 1 Token = $1.000 · Rosin y Resina BHO comparten el precio por gramo · Los productos nuevos elaborados aparecen automáticamente como “Sin precio”, excepto los aceites, que se calculan según sus gramos de resina.</p></div>${editable?'<button id="medrano-catalog-add" class="primary compact-button" type="button">+ Agregar producto</button>':''}</section>
+  <section class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.automatic?`<br><span class="muted">${Number(p.resinGrams).toLocaleString('es-AR',{maximumFractionDigits:3})} g de resina por unidad</span>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic||!editable?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="number" min="0" step="0.01" value="${p.tokens}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span>':!editable?'':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
+  bindModuleNav();bindStockTableTools(app);$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};if(editable)$('medrano-catalog-add').onclick=openMedranoCatalogDialog;
   app.querySelectorAll('[data-save-token-price]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await saveMedranoTokenPrice(b)}catch(e){alert(e.message||'No se pudo guardar el valor.')}finally{b.disabled=false}});
 }
 function renderMedranoCaja(medranoNav,bindModuleNav){
@@ -5479,6 +5528,9 @@ async function start(session){
   $('app').innerHTML='<section class="panel">Cargando información compartida…</section>';
 
   try{
+    const minimum=await db.rpc('rainbows_version_minima');
+    if(minimum.error)throw new Error('No se pudo verificar la versión de Supabase. Revisá la conexión y que esté instalado el SQL 3.26.95.');
+    if(APP_VERSION.localeCompare(minimum.data,'en',{numeric:true})<0)throw new Error('Recargá Rainbows para continuar con la versión actualizada.');
     await load();
     if(!state.profile){const message='Tu cuenta no tiene un perfil habilitado. Pedile acceso a un administrador.';$('auth-message').textContent=message;await db.auth.signOut();throw new Error(message);}
     if(!state.profile.activo){const message='Tu usuario está desactivado.';$('auth-message').textContent=message;await db.auth.signOut();throw new Error(message);}
