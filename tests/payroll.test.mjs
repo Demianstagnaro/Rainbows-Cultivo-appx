@@ -4,7 +4,7 @@ test('sueldos calcula jornada, media jornada, horas, guardias y ausencia',()=>{
  for(const [type,hours,amount]of [['completa',0,900],['media',0,450],['horas',2,200],['sabado',0,300],['domingo',0,400],['ausente',0,0]])assert.equal(payrollEstimate(tariff,type,hours).amount,amount);
  assert.equal(payrollEstimate({...tariff,sabado:null},'sabado',0).amount,300);
  assert.equal(payrollEstimate({...tariff,domingo:null},'domingo',0).amount,400);
- assert.equal(payrollEstimate({jornada:1000,horas:9},'horas',1).amount,111.11);
+ assert.equal(payrollEstimate({jornada:1000,horas:9},'horas',1).amount,112);
 });
 test('sueldos arrastra saldo, cuenta presencias y ausencias, resta pagos y excluye anulados',()=>{
  const employees=[{id:'a',saldo_anterior:100},{id:'b',saldo_anterior:0}],records=[{empleado_id:'a',clase:'asistencia',tipo:'media',importe:450},{empleado_id:'a',clase:'asistencia',tipo:'ausente',importe:0},{empleado_id:'a',clase:'pago',importe:200},{empleado_id:'a',clase:'ajuste',importe:-50},{empleado_id:'a',clase:'pago',importe:999,anulado_at:'2026-01-01'},{empleado_id:'b',clase:'pago',importe:500}];
@@ -28,4 +28,10 @@ test('producción calcula unidades por valor unitario con centavos',async()=>{
 test('producción se suma a jornadas y pagos sin contarse como horas ni días de asistencia',()=>{
  const [e]=payrollSummary([{id:'a',saldo_anterior:0}],[{empleado_id:'a',clase:'asistencia',tipo:'completa',importe:900},{empleado_id:'a',clase:'produccion',tipo:'produccion',unidades:5,valor_unidad:100,importe:500},{empleado_id:'a',clase:'produccion',tipo:'produccion',unidades:2,valor_unidad:25,importe:50},{empleado_id:'a',clase:'pago',importe:200}]);
  assert.equal(e.accrued,1450);assert.equal(e.balance,1250);assert.equal(e.days,1);
+});
+
+test('Por horas sube al peso entero incluso si la fracción es menor que un centavo',()=>{
+ assert.equal(payrollEstimate({jornada:2800000,horas:9},'horas',1).amount,311112);
+ assert.equal(payrollEstimate({jornada:0.01,horas:8},'horas',1).amount,1);
+ assert.equal(payrollEstimate({jornada:800,horas:8},'horas',2).amount,200);
 });
