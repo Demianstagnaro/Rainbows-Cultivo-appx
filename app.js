@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.93';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.94';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.93';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.94';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.93';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.94';
 
-const APP_VERSION='3.26.93';
+const APP_VERSION='3.26.94';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -288,6 +288,10 @@ async function loadMedranoCounterItems(allowed){
 }
 async function loadMedranoStockTable(table,maxRows=Infinity){
   if(!canAccessMedrano())return {data:[],error:null,missing:true,issue:{table,code:'SIN_ACCESO'}};
+  if(table==='medrano_caja_movimientos'){
+    const snapshot=await db.rpc('movimientos_caja_v94');
+    return {...snapshot,complete:!snapshot.error};
+  }
   const rows=[];
   // Los materiales de producción tienen clave compuesta (trabajo_id, stock_id), sin id.
   const sortColumns=table==='medrano_laboratorio_trabajos_materiales'?['trabajo_id','stock_id']:['id'];
@@ -1414,12 +1418,12 @@ function medranoStockHistoryRows(sector,categoria){
     const receipt=transfer.estado==='recibido'&&transfer.recibido_at?rows.find(row=>
       !matchedReceipts.has(row.id)&&row.sector==='laboratorio'&&row.categoria==='flores'&&
       (String(row.operacion_id||'')===String(transfer.id)||(row.lote===transfer.codigo_lote&&
-      Math.abs(Number(row.cantidad_nueva)-Number(row.cantidad_anterior)-Number(transfer.gramos))<0.005&&
+      Math.abs(Number(row.cantidad_nueva)-Number(row.cantidad_anterior)-Number(transfer.gramos_recibidos??transfer.gramos))<0.005&&
       Math.abs(new Date(row.created_at)-new Date(transfer.recibido_at))<180000))):null;
     if(receipt)matchedReceipts.add(receipt.id);
     const sender=state.perfiles.find(p=>p.id===transfer.enviado_por)?.nombre||'—';
     const receivedTime=receipt?new Date(receipt.created_at).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Argentina/Buenos_Aires'}):null;
-    rows.push({sector:'laboratorio',categoria:'flores',fecha:medranoTransferDate(transfer),created_at:transfer.created_at,producto:transfer.nombre,lote:transfer.codigo_lote,cantidad_anterior:receipt?.cantidad_anterior??0,cantidad_nueva:receipt?.cantidad_nueva??0,unidad:'g',accion:'Traslado Dispensario → Laboratorio',detalle:`${Number(transfer.gramos).toLocaleString('es-AR')} g de ${transfer.nombre} · Origen Dispensario · Destino Laboratorio${receivedTime?` · Recibido ${receivedTime}`:' · Pendiente de recepción'}`,cantidad_traslado:Number(transfer.gramos),usuario_nombre:receipt?`${sender} · Recibió: ${receipt.usuario_nombre}`:sender,transferencia:true,recepcion:!!receipt,operacion_id:transfer.id,operacion_tipo:'traslado'});
+    rows.push({sector:'laboratorio',categoria:'flores',fecha:medranoTransferDate(transfer),created_at:transfer.created_at,producto:transfer.nombre,lote:transfer.codigo_lote,cantidad_anterior:receipt?.cantidad_anterior??0,cantidad_nueva:receipt?.cantidad_nueva??0,unidad:'g',accion:'Traslado Dispensario → Laboratorio',detalle:`${Number(transfer.gramos).toLocaleString('es-AR')} g${transfer.gramos_recibidos!=null?` enviados · ${formatGrams(transfer.gramos_recibidos)} recibidos`:''} de ${transfer.nombre} · Origen Dispensario · Destino Laboratorio${receivedTime?` · Recibido ${receivedTime}`:' · Pendiente de recepción'}`,cantidad_traslado:Number(transfer.gramos),usuario_nombre:receipt?`${sender} · Recibió: ${receipt.usuario_nombre}`:sender,transferencia:true,recepcion:!!receipt,operacion_id:transfer.id,operacion_tipo:'traslado'});
   }
   return rows.filter(row=>!matchedReceipts.has(row.id));
 }
@@ -1790,7 +1794,7 @@ function renderLabInventory(medranoNav,bindModuleNav,category){
   const add=$('lab-add-item');if(add)add.onclick=()=>openLabItemDialog();
   app.querySelectorAll('[data-edit-lab]').forEach(b=>b.onclick=()=>openLabItemDialog(items.find(i=>String(i.id)===b.dataset.editLab)));
   app.querySelectorAll('[data-remove-lab]').forEach(b=>b.onclick=async()=>{const item=items.find(i=>String(i.id)===b.dataset.removeLab);if(!item||!confirm(`¿Sacar “${item.nombre}” de la lista? Se conservará su historial.`))return;b.disabled=true;try{await saveLabItem(item,false)}catch(e){alert(e.message)}finally{b.disabled=false}});
-  app.querySelectorAll('[data-receive-lab]').forEach(b=>b.onclick=async()=>{const transfer=pending.find(t=>String(t.id)===b.dataset.receiveLab);if(!confirm(`¿Confirmar que recibiste ${formatGrams(transfer.gramos)} del lote ${transfer.codigo_lote}?`))return;b.disabled=true;try{const q=await db.rpc('recibir_flores_laboratorio',{p_traslado_id:transfer.id});if(q.error)throw q.error;await refreshMedranoModules('inventory')}catch(e){alert(e.message)}finally{b.disabled=false}});
+  app.querySelectorAll('[data-receive-lab]').forEach(b=>b.onclick=async()=>{const transfer=pending.find(t=>String(t.id)===b.dataset.receiveLab);const entry=prompt(`Gramos recibidos del lote ${transfer.codigo_lote} (enviados: ${formatGrams(transfer.gramos)}).`);if(entry===null)return;const grams=Number(entry.trim().replace(',','.'));if(!entry.trim()||!Number.isFinite(grams)||grams<0||grams>Number(transfer.gramos)){alert('Revisá el peso recibido.');return}if(!confirm(`¿Registrar ${formatGrams(grams)} recibidos de ${formatGrams(transfer.gramos)} enviados?`))return;b.disabled=true;try{const q=await db.rpc('recibir_flores_laboratorio_v94',{p_traslado_id:transfer.id,p_recibido:grams});if(q.error)throw q.error;await refreshMedranoModules('inventory')}catch(e){alert(e.message)}finally{b.disabled=false}});
 }
 
 function renderMedranoCounterStock(medranoNav,bindModuleNav){
@@ -2283,9 +2287,12 @@ function addMedranoMultiLine(item=null){
 function openMedranoMultiDialog(order=null){
   if(!canManageMedrano()||!state.medranoMultiReady)return;
   if(!state.medranoCajaReady){alert('Primero aplicá la migración V3.24.0 de Caja y Tokens en Supabase.');return}
+  if(order?.estado==='dispensada'||order?.pago_estado==='historica'){alert('La comanda ya está cerrada.');return}
   if(order?.pago_estado==='pagada'){alert('Una comanda pagada no se puede editar. Si necesitás cancelarla, eliminála y los Tokens volverán al saldo del paciente.');return}
+  const pending=JSON.parse(sessionStorage.getItem(medranoOrderAttemptKey())||'null');
+  if(pending && order){alert('Abrí Nueva comanda para confirmar primero el guardado pendiente.');return}
   state.editMedranoMultiOrder=order;
-  state.medranoCreateAttempt=null;
+  state.medranoCreateAttempt=pending;
   setMedranoCreatePending(false);
   $('medrano-multi-title').textContent=order?'Editar comanda':'Nueva comanda';
   $('medrano-multi-patient').innerHTML='<option value="">Seleccionar paciente</option>'+medranoSortedPatients().map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(medranoPatientName(p))}</option>`).join('');
@@ -2294,8 +2301,18 @@ function openMedranoMultiDialog(order=null){
   $('medrano-multi-lines').innerHTML='';
   (order?.items?.length?order.items:[null]).forEach(addMedranoMultiLine);
   updateMedranoMultiTotal();
+  if(pending){
+    $('medrano-multi-title').textContent='Confirmar comanda pendiente';
+    $('medrano-multi-patient').value=pending.p_paciente;
+    $('medrano-multi-date').value=pending.p_fecha;
+    $('medrano-multi-lines').innerHTML='';
+    pending.p_items.forEach(addMedranoMultiLine);
+    updateMedranoMultiTotal();
+    setMedranoCreatePending(true);
+  }
   $('medrano-multi-dialog').showModal();
 }
+function medranoOrderAttemptKey(){return 'rainbows.comanda.v94.'+state.session.user.id}
 function setMedranoCreatePending(pending){
   for(const id of ['medrano-multi-patient','medrano-multi-date','medrano-multi-add']) $(id).disabled=pending;
   $('medrano-multi-lines').inert=pending;
@@ -2312,17 +2329,20 @@ async function confirmMedranoCreate(){
   if(result.error){
     // Un error de PostgreSQL confirma que la transacción falló.
     if(/^[0-9A-Z]{5}$/.test(result.error.code||'')&&!/^(08|57)/.test(result.error.code)){
+      sessionStorage.removeItem(medranoOrderAttemptKey());
       state.medranoCreateAttempt=null;
       setMedranoCreatePending(false);
       throw result.error;
     }
     if(result.error.code==='PGRST202'){
+      sessionStorage.removeItem(medranoOrderAttemptKey());
       state.medranoCreateAttempt=null;
       setMedranoCreatePending(false);
       throw new Error('Falta instalar el SQL de la versión 3.26.87.');
     }
     throw new Error('No se pudo confirmar si se guardó. Tocá Reintentar guardado.');
   }
+  sessionStorage.removeItem(medranoOrderAttemptKey());
   state.medranoCreateAttempt=null;
   setMedranoCreatePending(false);
 }
@@ -2359,6 +2379,7 @@ async function saveMedranoMultiOrder(){
     if(q.error)throw q.error;
   }else{
     state.medranoCreateAttempt={p_solicitud:crypto.randomUUID(),...values};
+    sessionStorage.setItem(medranoOrderAttemptKey(),JSON.stringify(state.medranoCreateAttempt));
     setMedranoCreatePending(true);
     await confirmMedranoCreate();
   }
@@ -2785,7 +2806,6 @@ function medranoCashClosingMarkup(closing){
   return `<section class="panel caja-closing-card"><div class="stock-section-head"><div><h3 class="status-heading-completed">Arqueo realizado</h3><p class="muted">${new Date(closing.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})} · ${escapeHtml(user?.nombre||user?.email||'Administrador')}</p></div><span class="preparation-badge preparation-listo">Caja cerrada</span></div><div class="stock-table-wrap"><table class="stock-table caja-closing-table"><thead><tr><th>Medio</th><th>Esperado</th><th>Real</th><th>Diferencia</th></tr></thead><tbody><tr><td>Efectivo</td><td>${formatMoney(closing.efectivo_esperado)}</td><td><strong>${formatMoney(closing.efectivo_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_efectivo)}</td></tr><tr><td>${closing.digital_diario?'Digital del día':'Digital (arqueo anterior)'}</td><td>${formatMoney(closing.digital_esperado)}</td><td><strong>${formatMoney(closing.digital_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_digital)}</td></tr></tbody></table></div>${closing.observaciones?`<p class="caja-closing-notes"><strong>Observaciones:</strong> ${escapeHtml(closing.observaciones)}</p>`:''}</section>`;
 }
 function openMedranoCashDialog(){
-  intentosCajaAbiertos.delete('registrar_movimiento_caja');
   $('medrano-cash-type').value='ingreso';$('medrano-cash-method').value='efectivo';$('medrano-cash-amount').value='';$('medrano-cash-concept').value='';$('medrano-cash-dialog').showModal();
 }
 function updateMedranoCashClosingDifference(){
@@ -2810,20 +2830,39 @@ async function saveMedranoCashClosing(){
   const q=await db.rpc('arqueo_contado_v93',{p_efectivo_real:cash,p_digital_real:digital,p_fecha:state.medranoCashClosingDay,p_observaciones:$('medrano-cash-closing-notes').value.trim()||null});
   if(q.error)throw q.error;closeDialog('medrano-cash-closing-dialog');await refreshMedranoModules('cash');
 }
-const intentosCajaAbiertos=new Map();
+function fechaComprobante(creado){
+  return new Date(creado).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'});
+}
 async function registrarCajaConReintento(operacion,datos){
-  let intento=intentosCajaAbiertos.get(operacion);
-  if(!intento){intento=crypto.randomUUID();intentosCajaAbiertos.set(operacion,intento)}
-  const args={p_intento:intento,p_operacion:operacion,p_datos:datos,p_anterior:null};
-  let resultado=await db.rpc('registrar_caja_v93',args);
-  while(!resultado.error && resultado.data?.anterior){
-    const numero=resultado.data.anterior;
-    if(!confirm('Ya existe el comprobante '+numero+' con estos datos. Si es el mismo pago, cancelá. ¿Confirmás que recibiste o entregaste el dinero de una NUEVA operación?')){
+  const key='rainbows.caja.v94.'+state.session.user.id+'.'+operacion;
+  const previo=JSON.parse(sessionStorage.getItem(key)||'null');
+  if(previo && JSON.stringify(previo.datos)!==JSON.stringify(datos)){
+    const consulta=await db.rpc('resolver_intento_caja_v94',{p_intento:previo.id});
+    if(consulta.error)throw consulta.error;
+    sessionStorage.removeItem(key);
+    const detalle=previo.datos.p_tokens!=null?previo.datos.p_tokens+' Tokens':formatMoney(previo.datos.p_monto);
+    throw new Error(consulta.data.numero
+      ?`El movimiento anterior de ${detalle} quedó registrado con comprobante ${consulta.data.numero} el ${fechaComprobante(consulta.data.creado)}. Los nuevos datos siguen sin guardar. Revisá el saldo antes de continuar.`
+      :'El intento anterior quedó cancelado. Revisá el importe y confirmá para registrar el nuevo.');
+  }
+  const intento=previo||{id:crypto.randomUUID(),datos};
+  sessionStorage.setItem(key,JSON.stringify(intento));
+  const args={p_intento:intento.id,p_operacion:operacion,p_datos:datos,p_anterior:null};
+  for(;;){
+    const resultado=await db.rpc('registrar_caja_v93',args);
+    if(resultado.error){
+      if(/^[0-9A-Z]{5}$/.test(resultado.error.code||'')&&!/^(08|57)/.test(resultado.error.code))sessionStorage.removeItem(key);
+      return resultado;
+    }
+    if(resultado.data?.numero){sessionStorage.removeItem(key);return resultado}
+    const numero=resultado.data?.anterior;
+    if(!numero)throw new Error('No se pudo confirmar el comprobante. Volvé a intentar.');
+    if(!confirm(`Ya existe el comprobante ${numero} del ${fechaComprobante(resultado.data.creado)}. ¿Confirmás que es una NUEVA operación por el mismo importe?`)){
+      sessionStorage.removeItem(key);
       throw new Error('No se agregó otro movimiento. Comprobante anterior: '+numero);
     }
-    args.p_anterior=numero;resultado=await db.rpc('registrar_caja_v93',args);
+    args.p_anterior=numero;
   }
-  return resultado;
 }
 async function saveMedranoCashMovement(){
   const amount=medranoMoneyInputNumber($('medrano-cash-amount').value),concept=$('medrano-cash-concept').value.trim();
@@ -2833,7 +2872,6 @@ async function saveMedranoCashMovement(){
 }
 function updateMedranoCreditTotal(){$('medrano-credit-total').textContent=`Importe: ${formatMoney((Number($('medrano-credit-tokens').value)||0)*1000)}`}
 function openMedranoCreditDialog(){
-  intentosCajaAbiertos.delete('acreditar_tokens_paciente');
   $('medrano-credit-patient').innerHTML='<option value="">Seleccionar paciente</option>'+state.medranoPatients.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(medranoPatientName(p))} · saldo ${formatTokens(p.saldo_tokens)}</option>`).join('');
   $('medrano-credit-tokens').value='';$('medrano-credit-method').value='efectivo';$('medrano-credit-detail').value='';updateMedranoCreditTotal();$('medrano-credit-dialog').showModal();
 }
@@ -4652,7 +4690,8 @@ async function saveHarvestDialog(){
   });
   if(!harvestSaveRequestKey)harvestSaveRequestKey=crypto.randomUUID();
   closeDialog('harvest-dialog');
-  const save=await db.rpc('guardar_cosecha_completa',{
+  const save=await db.rpc('guardar_cosecha_completa_v94',{
+    p_version:state.editHarvest?.updated_at??null,
     p_cosecha_id:state.editHarvest?.id||null,
     p_idempotency_key:harvestSaveRequestKey,
     p_fecha:payload.fecha,
