@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.95';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.96';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.95';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.96';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.95';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.96';
 
-const APP_VERSION='3.26.95';
+const APP_VERSION='3.26.96';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -5529,7 +5529,7 @@ async function start(session){
 
   try{
     const minimum=await db.rpc('rainbows_version_minima');
-    if(minimum.error)throw new Error('No se pudo verificar la versión de Supabase. Revisá la conexión y que esté instalado el SQL 3.26.95.');
+    if(minimum.error)throw new Error('No se pudo verificar la versión de Supabase. Revisá la conexión y que esté instalado el SQL 3.26.96.');
     if(APP_VERSION.localeCompare(minimum.data,'en',{numeric:true})<0)throw new Error('Recargá Rainbows para continuar con la versión actualizada.');
     await load();
     if(!state.profile){const message='Tu cuenta no tiene un perfil habilitado. Pedile acceso a un administrador.';$('auth-message').textContent=message;await db.auth.signOut();throw new Error(message);}
