@@ -7,7 +7,7 @@ const app=read('app.js');
 const sql=read('Rainbows_V3.26.48_cosecha_stock_atomicos.sql');
 
 test('el frontend guarda cosecha, detalle y stock con una única RPC',()=>{
-  assert.match(app,/db\.rpc\('guardar_cosecha_completa'/);
+  assert.match(app,/db\.rpc\('guardar_cosecha_completa_v94'/);
   assert.doesNotMatch(app,/db\.from\('cosechas'\)\.insert\(payload\)/);
   assert.doesNotMatch(app,/db\.from\('cosecha_geneticas'\)\.insert\(detailPayloads\)/);
   assert.doesNotMatch(app,/db\.rpc\('sincronizar_cosecha_stock'/);
