@@ -14,7 +14,7 @@ test('una sola comanda elige paciente primero y múltiples productos del stock',
   assert.doesNotMatch(app,/id="medrano-orders-lab"|id="lab-new-order"/);
   for(const category of ['flores','resina','aceites','cremas','capsulas','mostrador'])assert.match(app,new RegExp(`${category}:'`));
   assert.match(app,/medranoCatalog\(tipo,editing=null\)/);
-  assert.match(app,/guardar_comanda_multiproducto/);
+  assert.match(app,/editar_comanda_v95/);
 });
 
 test('pacientes y genéticas se muestran alfabéticamente al crear una comanda',()=>{

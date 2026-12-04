@@ -28,3 +28,12 @@ test('Efectivo acumula el saldo y sus ajustes; el historial conserva todos los m
  assert.equal(today.rows.filter(x=>x.medio==='digital').length,3);
  assert.ok(today.rows.some(x=>x.monto===7&&x.origen==='arqueo'));
 });
+
+test('el último conteo físico abre el día nuevo aun cuando dos cierres anteriores repitieron el faltante',()=>{
+ const ctx={...context,state:{...state,medranoCashClosings:[
+  {fecha:'2026-11-09',efectivo_real:450,diferencia_efectivo:-50},
+  {fecha:'2026-11-10',efectivo_real:950,diferencia_efectivo:-50}
+ ]}};
+ const summary=vm.runInNewContext(code+';medranoCashDaySummary("2026-11-11")',ctx);
+ assert.equal(summary.efectivo.initial,950);assert.equal(summary.digital.initial,0);
+});
