@@ -12,7 +12,7 @@ function loadCalendar(){
     document:{getElementById:()=>({})},
     localStorage:{getItem:()=>null,setItem:()=>{}}
   };
-  vm.runInNewContext(`const createClient=()=>({});\n${prefix}\nglobalThis.calendar={rules,parse,ymd,add,diff,cycle,cycleNumber,roomStatus,compactCycleLabel,harvest,harvestCycleNumber,upcomingHarvestDates,routine,cloneTransfer,vegesOccupied,vegeCalendarCycle,calendarRoomState};`,context);
+  vm.runInNewContext(`const createClient=()=>({});\n${prefix}\nglobalThis.calendar={rules,parse,ymd,add,diff,cycle,cycleNumber,roomStatus,compactCycleLabel,harvest,harvestCycleNumber,upcomingHarvestDates,routine,cloneTransfer,vegesOccupied,vegeCalendarCycle,calendarRoomState,calendarRoomMarkup};`,context);
   return context.calendar;
 }
 
@@ -154,4 +154,19 @@ test('Veges corta enmiendas al pasar a Flora aunque coincida con el día 40 y re
 test('se conservan las fechas de enmiendas anteriores al cambio del 16/11/2026',()=>{
  for(const days of [14,28])assert(calendar.routine(calendar.add(calendar.parse('2026-10-02'),days)).some(t=>t.room==='Vege 1'&&t.task==='Enmienda'));
  assert.equal(calendar.routine(calendar.parse('2026-10-12')).some(t=>t.room==='Vege 1'&&t.task==='Enmienda'),false);
+});
+
+test('el calendario marca la sala y el día de poda, corte de esquejes y cosecha',()=>{
+ const markup=(name,day,extra=[])=>{
+   const date=calendar.parse(day);
+   return calendar.calendarRoomMarkup(room(name),date,[...calendar.routine(date),...extra]);
+ };
+ for(const name of ['Flora 1','Flora 3']){
+   assert.match(markup(name,'2026-10-20'),/>Poda bajos</);
+   assert.match(markup(name,'2026-10-20'),/>Esquejes</);
+   assert.match(markup(name,'2026-11-11'),/>Poda S4</);
+   assert.match(markup(name,'2026-12-16'),/>COSECHA</);
+ }
+ assert.doesNotMatch(markup('Flora 2','2026-10-20'),/calendar-event/);
+ assert.doesNotMatch(markup('Flora 1','2026-10-21',[{room:'Flora 1',task:'Esquejes',continuationDay:2}]),/>Esquejes</);
 });
