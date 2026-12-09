@@ -1218,3 +1218,10 @@ main:has(.parameter-matrix){max-width:1500px}
 .ps-production{display:block;width:100%;font-size:10px;color:#93c5fd;border:1px solid #334155;border-radius:5px;background:rgba(59,130,246,.08);padding:4px;margin-top:4px;cursor:pointer;white-space:normal}.ps-production-total{font-weight:700;font-size:1.15rem;color:var(--accent2)}
 
 .ps-person-nickname{display:block;font-size:.8rem;color:var(--muted,#64748b);margin-top:.25rem}.ps-payment-summary td{vertical-align:middle}.ps-corrections{width:min(1100px,95vw);max-width:95vw;max-height:90vh;overflow:auto}
+
+.calendar .calendar-room-state{flex-wrap:wrap;justify-content:flex-start}
+.calendar .calendar-room-state>span:first-child{margin-right:auto}
+.calendar-event{display:inline-block;max-width:100%;white-space:normal;padding:1px 4px;border:1px solid;border-radius:8px;font-size:.62rem;line-height:1.15;font-weight:750}
+.calendar-event.prune{color:#fdba74;background:#392819;border-color:#825535}
+.calendar-event.cut{color:#86efac;background:#183225;border-color:#437454}
+@media(max-width:700px){.calendar-event{font-size:.56rem;padding:1px 2px}.calendar .calendar-room-state+.calendar-room-state{margin-top:2px}}

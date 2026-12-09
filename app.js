@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.97';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.98';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.97';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.98';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.97';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.98';
 
-const APP_VERSION='3.26.97';
+const APP_VERSION='3.26.98';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -117,6 +117,15 @@ function calendarRoomState(room,date){
     return current?`${name}: C${current.number} · S${current.week}`:`${name}: Vacía`;
   }
   return `${room.name.replace('Flora ','F')}: C${cycleNumber(room,date)} · ${compactCycleLabel(room,date)}`;
+}
+function calendarRoomMarkup(room,date,dayTasks){
+  const names=new Set(dayTasks.filter(t=>t.room===room.name&&!(t.continuationDay>1)).map(t=>t.task));
+  const badges=[];
+  if(harvest(room,date))badges.push('<span class="calendar-room-harvest-badge">COSECHA</span>');
+  for(const [task,label,style] of [['Poda bajos','Poda bajos','prune'],['Schwazzing','Poda S4','prune'],['Esquejes','Esquejes','cut']]){
+    if(names.has(task))badges.push(`<span class="calendar-event ${style}" title="${task} · ${room.name}">${label}</span>`);
+  }
+  return `<span class="calendar-room-state"><span>${calendarRoomState(room,date)}</span>${badges.join('')}</span>`;
 }
 function upcomingHarvestDates(r,from=today(),count=10){
   if(r?.type!=='flora'||count<=0)return[];
@@ -4423,7 +4432,7 @@ function renderToday(){
   bind(d);
   bindGeneralTasks();
 }
-function renderCalendar(){ $('screen-title').textContent='Calendario';if(state.day){renderDay(state.day);return}const m=state.month,now=today(),currentMonth=m.getFullYear()===now.getFullYear()&&m.getMonth()===now.getMonth(),first=new Date(m.getFullYear(),m.getMonth(),1),start=add(first,-((first.getDay()+6)%7)),days=Array.from({length:42},(_,i)=>add(start,i));app.innerHTML=`<div class="calendar-today-action"><button id="back-today" class="secondary" ${currentMonth?'disabled':''}>Volver a hoy</button></div><div class="toolbar"><button id="prev">‹</button><strong>${monthName(m)}</strong><button id="next">›</button></div><p class="muted calendar-vege-legend">V1 y V2: semana desde el ingreso a Vege; C indica el ciclo de Flora de destino.</p><div class="calendar">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x=>`<div class="dow">${x}</div>`).join('')}${days.map(d=>{const x=tasks(d),n=x.filter(done).length,hasPastPending=diff(d,now)<0&&x.some(t=>!done(t)),hasHarvest=x.some(t=>t.task==='Cosecha');return`<div class="day-cell ${same(d,now)?'today':''} ${hasPastPending?'past-pending':''} ${hasHarvest?'harvest-day':''} ${d.getMonth()===m.getMonth()?'':'dim'}" data-date="${ymd(d)}"><div class="day-num">${d.getDate()}</div>${hasHarvest?'<div class="calendar-harvest-badge">COSECHA</div>':''}<div class="day-state">${rules.filter(r=>r.type==='flora'||r.type==='vege').map(r=>calendarRoomState(r,d)).join('<br>')}</div><div class="day-done">${taskCounter(n,x.length)}</div></div>`}).join('')}</div>`;$('back-today').onclick=()=>{state.day=null;state.month=new Date(now.getFullYear(),now.getMonth(),1);render()};$('prev').onclick=()=>{state.month=new Date(m.getFullYear(),m.getMonth()-1,1);render()};$('next').onclick=()=>{state.month=new Date(m.getFullYear(),m.getMonth()+1,1);render()};app.querySelectorAll('[data-date]').forEach(x=>x.onclick=()=>{state.day=parse(x.dataset.date);render()})}
+function renderCalendar(){ $('screen-title').textContent='Calendario';if(state.day){renderDay(state.day);return}const m=state.month,now=today(),currentMonth=m.getFullYear()===now.getFullYear()&&m.getMonth()===now.getMonth(),first=new Date(m.getFullYear(),m.getMonth(),1),start=add(first,-((first.getDay()+6)%7)),days=Array.from({length:42},(_,i)=>add(start,i));app.innerHTML=`<div class="calendar-today-action"><button id="back-today" class="secondary" ${currentMonth?'disabled':''}>Volver a hoy</button></div><div class="toolbar"><button id="prev">‹</button><strong>${monthName(m)}</strong><button id="next">›</button></div><p class="muted calendar-vege-legend">V1 y V2: semana desde el ingreso a Vege; C indica el ciclo de Flora de destino.</p><div class="calendar">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x=>`<div class="dow">${x}</div>`).join('')}${days.map(d=>{const x=tasks(d),n=x.filter(done).length,hasPastPending=diff(d,now)<0&&x.some(t=>!done(t)),hasHarvest=x.some(t=>t.task==='Cosecha');return`<div class="day-cell ${same(d,now)?'today':''} ${hasPastPending?'past-pending':''} ${hasHarvest?'harvest-day':''} ${d.getMonth()===m.getMonth()?'':'dim'}" data-date="${ymd(d)}"><div class="day-num">${d.getDate()}</div><div class="day-state">${rules.filter(r=>r.type==='flora'||r.type==='vege').map(r=>calendarRoomMarkup(r,d,x)).join('')}</div><div class="day-done">${taskCounter(n,x.length)}</div></div>`}).join('')}</div>`;$('back-today').onclick=()=>{state.day=null;state.month=new Date(now.getFullYear(),now.getMonth(),1);render()};$('prev').onclick=()=>{state.month=new Date(m.getFullYear(),m.getMonth()-1,1);render()};$('next').onclick=()=>{state.month=new Date(m.getFullYear(),m.getMonth()+1,1);render()};app.querySelectorAll('[data-date]').forEach(x=>x.onclick=()=>{state.day=parse(x.dataset.date);render()})}
 function renderDay(d){
   const ts=tasks(d),n=ts.filter(done).length;
   const completedGeneral=generalTasksForDate(d);
@@ -5585,7 +5594,7 @@ async function start(session){
 
   try{
     const minimum=await db.rpc('rainbows_version_minima');
-    if(minimum.error)throw new Error('No se pudo verificar la versión de Supabase. Revisá la conexión y que esté instalado el SQL 3.26.97.');
+    if(minimum.error)throw new Error('No se pudo verificar la versión de Supabase. Revisá la conexión y que esté instalado el SQL 3.26.98.');
     if(APP_VERSION.localeCompare(minimum.data,'en',{numeric:true})<0)throw new Error('Recargá Rainbows para continuar con la versión actualizada.');
     await load();
     if(!state.profile){const message='Tu cuenta no tiene un perfil habilitado. Pedile acceso a un administrador.';$('auth-message').textContent=message;await db.auth.signOut();throw new Error(message);}
