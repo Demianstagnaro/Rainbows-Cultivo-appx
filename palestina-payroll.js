@@ -16,7 +16,7 @@ export function payrollEstimate(t,type,hours){
  if(type==='completa')return {hours:h,amount:day};
  const cents=scaledInteger(day,100),baseUnits=scaledInteger(base,100);
  if(cents===null||baseUnits===null||baseUnits<=0n)return {hours:h,amount:NaN};
- if(type==='media')return {hours:h,amount:roundedAmount(cents,2n)};
+ if(type==='media')return {hours:Number((baseUnits+1n)/2n)/100,amount:roundedAmount(cents,2n)};
  if((type==='sabado'||type==='domingo')&&t[type]!=null)return {hours:h,amount:Number(t[type])};
  const units=type==='sabado'?300n:type==='domingo'?400n:scaledInteger(h,100);
  if(type==='horas'&&units!==null){

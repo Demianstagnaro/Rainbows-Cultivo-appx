@@ -6,15 +6,15 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://fplbxirsbwruazvygciu.supabase.co wss://fplbxirsbwruazvygciu.supabase.co; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests">
   <title>rainbows</title>
   <meta name="theme-color" content="#111827">
-  <link rel="manifest" href="manifest.json?v=3.26.96">
-  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=3.26.96">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3.26.96">
-  <link rel="stylesheet" href="styles.css?v=3.26.96">
+  <link rel="manifest" href="manifest.json?v=3.26.97">
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=3.26.97">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3.26.97">
+  <link rel="stylesheet" href="styles.css?v=3.26.97">
 </head>
 <body>
   <section id="auth-screen" class="auth-screen">
     <div class="auth-card">
-    <div class="auth-logo-wrap"><img src="rainbows-logo.webp?v=3.26.96" class="rainbows-logo auth-logo" alt="rainbows"></div>
+    <div class="auth-logo-wrap"><img src="rainbows-logo.webp?v=3.26.97" class="rainbows-logo auth-logo" alt="rainbows"></div>
       <h1>Acceso compartido</h1>
       <p class="muted">Ingresá con correo y contraseña.</p>
       <label class="field-label" hidden>Nombre<input id="auth-name" class="text-input" autocomplete="name"></label>
@@ -30,7 +30,7 @@
   <dialog id="reset-password-dialog" class="dialog"><form method="dialog"><h3>Crear contraseña nueva</h3><p class="muted">Ingresá una contraseña de al menos 6 caracteres.</p><label class="field-label">Contraseña nueva<input id="reset-password" class="text-input" type="password" minlength="6" autocomplete="new-password"></label><label class="field-label">Repetir contraseña<input id="reset-password-confirm" class="text-input" type="password" minlength="6" autocomplete="new-password"></label><p id="reset-password-message" class="auth-message" aria-live="polite"></p><menu><button type="button" id="save-reset-password" class="primary">Guardar contraseña</button></menu></form></dialog>
 
   <div id="app-shell" hidden>
-    <header class="topbar"><div class="header-copy"><h1 id="screen-title">Hoy</h1><p id="today-label" class="muted"></p></div><div class="app-brand"><img src="rainbows-logo.webp?v=3.26.96" class="rainbows-logo header-logo" alt="rainbows"><span id="brand-section-label" class="cultivo-prefix">Cultivo</span></div><div class="header-actions"><div class="header-main-actions"><button id="header-config" class="secondary compact-button" hidden>Config</button><button id="header-help" class="secondary compact-button">Ayuda</button><button id="sign-out" class="secondary compact-button">Salir</button></div><div class="site-switch" aria-label="Seleccionar sede"><button id="site-palestina" class="site-button active" type="button">Palestina</button><button id="site-medrano" class="site-button" type="button">Medrano</button></div></div></header>
+    <header class="topbar"><div class="header-copy"><h1 id="screen-title">Hoy</h1><p id="today-label" class="muted"></p></div><div class="app-brand"><img src="rainbows-logo.webp?v=3.26.97" class="rainbows-logo header-logo" alt="rainbows"><span id="brand-section-label" class="cultivo-prefix">Cultivo</span></div><div class="header-actions"><div class="header-main-actions"><button id="header-config" class="secondary compact-button" hidden>Config</button><button id="header-help" class="secondary compact-button">Ayuda</button><button id="sign-out" class="secondary compact-button">Salir</button></div><div class="site-switch" aria-label="Seleccionar sede"><button id="site-palestina" class="site-button active" type="button">Palestina</button><button id="site-medrano" class="site-button" type="button">Medrano</button></div></div></header>
     <nav class="top-nav"><button data-view="today" class="active">Hoy</button><button data-view="calendar">Calendario</button><button data-view="cultivo-info">Info cultivo</button><button data-view="harvests">Cosechas</button><button data-view="stock">Stock Palestina</button><button data-view="palestina-administracion">Administración</button></nav>
     <main id="app"><div class="panel">Cargando…</div></main>
     <button id="voice-button" class="voice-button" type="button" aria-label="Usar comandos de voz" title="Comandos de voz">🎙️</button>
@@ -65,7 +65,7 @@
   <dialog id="harvest-dialog" class="dialog harvest-dialog"><form method="dialog"><h3 id="harvest-dialog-title">Nueva cosecha</h3><div class="harvest-form-grid"><label class="field-label">Fecha<input id="harvest-date" class="text-input" type="date"></label><label class="field-label">Sala<select id="harvest-room" class="text-input"><option>Flora 1</option><option>Flora 2</option><option>Flora 3</option></select></label><label class="field-label">Ciclo<input id="harvest-cycle" class="text-input" type="number" min="1" step="1"></label><label class="field-label">Meta (g)<input id="harvest-goal" class="text-input" type="number" min="0" step="1"></label><label class="field-label">Total cosechado (g)<input id="harvest-total" class="text-input" type="number" min="0" step="0.01" readonly title="Se calcula automáticamente con la suma de los resultados por genética."></label><label class="field-label">Cantidad de plantas<input id="harvest-plants" class="text-input" type="number" min="0" step="1"></label></div><label class="field-label">Observaciones<textarea id="harvest-notes" class="text-input"></textarea></label><div class="harvest-lines-head"><div><strong>Resultados por genética</strong><p class="muted">Las cosechas nuevas usan el catálogo de Genéticas. Los nombres históricos se conservan sin cambios.</p></div><button type="button" id="add-harvest-line" class="secondary compact-button">+ Agregar genética</button></div><div id="harvest-lines" class="harvest-lines"></div><p id="harvest-line-total" class="harvest-line-total"></p><menu><button type="button" id="delete-harvest" class="danger">Eliminar</button><button type="button" id="cancel-harvest" class="secondary">Cancelar</button><button type="button" id="save-harvest" class="primary">Guardar</button></menu></form></dialog>
 
 
-  <dialog id="stock-movement-dialog" class="dialog stock-movement-dialog"><form method="dialog"><h3>Registrar movimientos de stock</h3>
+  <dialog id="stock-movement-dialog" class="dialog stock-movement-dialog"><form method="dialog"><h3>Registrar movimientos de stock</h3><p id="stock-transfer-pending" hidden></p><div id="stock-movement-fields">
     <label class="field-label">Sala y ciclo<select id="stock-movement-cycle" class="text-input"></select></label>
     <div class="stock-batch-head"><div><strong>Genéticas</strong><p class="muted">Ordenadas alfabéticamente. Seleccioná una o varias y cargá las cantidades.</p></div><div class="stock-batch-actions"><button type="button" id="stock-select-all" class="secondary compact-button">Seleccionar todas</button><button type="button" id="stock-clear-all" class="secondary compact-button">Limpiar</button><button type="button" id="stock-use-all" class="secondary compact-button">Usar todo disponible</button></div></div>
     <div class="stock-movement-search-wrap"><input id="stock-movement-search" type="search" class="text-input" aria-label="Buscar genética para el movimiento" placeholder="Buscar genética..." autocomplete="off" spellcheck="false"><span id="stock-movement-search-count" class="muted"></span></div>
@@ -77,7 +77,7 @@
     </div>
     <label class="field-label">Destino / origen<input id="stock-movement-destination" class="text-input" placeholder="Ej.: Medrano"></label>
     <label class="field-label">Observaciones<textarea id="stock-movement-notes" class="text-input"></textarea></label>
-    <menu><button type="button" id="cancel-stock-movement" class="secondary">Cancelar</button><button type="button" id="save-stock-movement" class="primary">Guardar movimientos</button></menu>
+    </div><menu><button type="button" id="cancel-stock-movement" class="secondary">Cancelar</button><button type="button" id="save-stock-movement" class="primary">Guardar movimientos</button></menu>
   </form></dialog>
 
   <dialog id="cultivation-target-dialog" class="dialog cultivation-parameter-dialog"><form method="dialog"><h3 id="cultivation-target-title">Parámetros objetivo</h3><p class="muted">Podés ingresar un valor o un rango. Las unidades ya están indicadas.</p><fieldset><legend>Sala</legend><div class="cultivation-parameter-form-grid"><label class="field-label">Temperatura (°C)<input id="cultivation-target-temperatura" class="text-input" maxlength="80" placeholder="Ej.: 24–27"></label><label class="field-label">Luz (lux)<input id="cultivation-target-luz" class="text-input" maxlength="80" placeholder="Ej.: 60000–90000"></label><label class="field-label">Humedad relativa (%)<input id="cultivation-target-humedad-ambiente" class="text-input" maxlength="80" placeholder="Ej.: 55–60"></label><label class="field-label">CO₂ (ppm)<input id="cultivation-target-co2" class="text-input" maxlength="80" placeholder="Ej.: 1000–1200"></label></div></fieldset><fieldset><legend>Sustrato</legend><div class="cultivation-parameter-form-grid"><label class="field-label">Humedad (%)<input id="cultivation-target-humedad-sustrato" class="text-input" maxlength="80"></label><label class="field-label">EC (mS/cm)<input id="cultivation-target-ec" class="text-input" maxlength="80"></label><label class="field-label">pH<input id="cultivation-target-ph" class="text-input" maxlength="80" placeholder="Ej.: 6,0–6,5"></label><label class="field-label">N (ppm)<input id="cultivation-target-n" class="text-input" maxlength="80"></label><label class="field-label">P (ppm)<input id="cultivation-target-p" class="text-input" maxlength="80"></label><label class="field-label">K (ppm)<input id="cultivation-target-k" class="text-input" maxlength="80"></label></div></fieldset><menu><button id="cancel-cultivation-target" type="button" class="secondary">Cancelar</button><button id="save-cultivation-target" type="button" class="primary">Guardar objetivos</button></menu></form></dialog>
@@ -143,7 +143,7 @@
 
   <dialog id="medrano-stock-minimum-dialog" class="dialog medrano-stock-minimum-dialog"><form method="dialog"><h3>Mínimos de stock</h3><p class="muted">Dejá vacío un producto si no querés controlarlo. La alerta usa el saldo libre después de descontar reservas.</p><div id="medrano-stock-minimum-list" class="medrano-stock-minimum-list"></div><menu><button id="medrano-stock-minimum-cancel" type="button" class="secondary">Cancelar</button><button id="medrano-stock-minimum-save" type="button" class="primary">Guardar mínimos</button></menu></form></dialog>
 
-  <script defer src="rainbows-overrides.js?v=3.26.96"></script>
-  <script type="module" src="app.js?v=3.26.96"></script>
+  <script defer src="rainbows-overrides.js?v=3.26.97"></script>
+  <script type="module" src="app.js?v=3.26.97"></script>
 </body>
 </html>

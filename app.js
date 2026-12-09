@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.96';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.97';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.96';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.97';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.96';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.97';
 
-const APP_VERSION='3.26.96';
+const APP_VERSION='3.26.97';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -2064,7 +2064,7 @@ function formatMoney(value){return Number(value||0).toLocaleString('es-AR',{styl
 function medranoOrderTokensCell(order){return order.multiple?formatTokens(order.tokens_total):'—'}
 function medranoOrderPaidAt(order){
   if(order?.pago_estado==='historica')return 'Histórica · sin fecha registrada';
-  return order?.pagada_at?new Date(order.pagada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Argentina/Buenos_Aires'}):'—';
+  return order?.pagada_at?new Date(order.pagada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'}):'—';
 }
 function medranoPatientName(patient){return `${patient?.nombre||''} ${patient?.apellido||''}`.trim()||'Paciente'}
 function medranoAlphabeticalCompare(left,right){return String(left||'').localeCompare(String(right||''),'es-AR',{sensitivity:'base',numeric:true})}
@@ -2094,7 +2094,7 @@ function medranoPatientOrderCard(order){
   const status=medranoPatientOrderStatus(order);
   const orderDate=order.fecha?parse(order.fecha).toLocaleDateString('es-AR'):'Sin fecha';
   const paid=order.pago_estado==='historica'?'Histórica · sin fecha registrada':order.pagada_at?medranoOrderPaidAt(order):'Pendiente';
-  const delivered=order.dispensada_at?new Date(order.dispensada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Argentina/Buenos_Aires'}):order.requiere_cierre===false?'Histórica · sin hora registrada':'Pendiente';
+  const delivered=order.dispensada_at?new Date(order.dispensada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'}):order.requiere_cierre===false?'Histórica · sin hora registrada':'Pendiente';
   const deliveredBy=order.dispensada_at?order.dispensada_por_nombre||medranoPatientOrderActor(order.dispensada_por):'—';
   return `<details class="patient-order-card">
     <summary><span><strong>${escapeHtml(orderDate)}</strong><small>${escapeHtml(medranoPatientOrderTokens(order))}</small></span><span class="patient-order-status patient-order-status-${status.key}">${escapeHtml(status.label)}</span></summary>
@@ -2105,7 +2105,7 @@ function medranoPatientOrderCard(order){
         <div><dt>Medio</dt><dd>${escapeHtml(order.medio_pago||'—')}</dd></div>
         <div><dt>Entrega</dt><dd>${escapeHtml(delivered)}</dd></div>
         <div><dt>Entregada por</dt><dd>${escapeHtml(deliveredBy)}</dd></div>
-        ${order.eliminada_at?`<div><dt>Eliminada el</dt><dd>${escapeHtml(new Date(order.eliminada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Argentina/Buenos_Aires'}))}</dd></div><div><dt>Motivo</dt><dd>${escapeHtml(order.motivo_eliminacion||'Sin motivo registrado')}</dd></div>`:''}
+        ${order.eliminada_at?`<div><dt>Eliminada el</dt><dd>${escapeHtml(new Date(order.eliminada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'}))}</dd></div><div><dt>Motivo</dt><dd>${escapeHtml(order.motivo_eliminacion||'Sin motivo registrado')}</dd></div>`:''}
       </dl>
     </div>
   </details>`;
@@ -2645,7 +2645,7 @@ function renderMedranoOrderHistory(medranoNav,bindModuleNav){
 function medranoDeletedOrdersTable(rows){
   return `<section class="panel stock-detail-panel" data-stock-table-tools><div class="stock-section-head"><div><h3>Auditoría del día</h3><p class="muted">${rows.length} registro${rows.length===1?'':'s'}</p></div></div>${stockTableToolbar('Buscar por producto, paciente, usuario o motivo...')}<div class="stock-table-wrap"><table class="stock-table medrano-deleted-orders-table">
       <thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="number">Tokens</th><th data-sort-type="text">Paciente</th><th data-sort-type="date">Fecha original</th><th data-sort-type="text">Eliminada por</th><th data-sort-type="date">Eliminada el</th><th data-sort-type="text">Motivo</th></tr></thead>
-      <tbody>${rows.length?rows.map(order=>`<tr><td>${medranoOrderProductCell(order)}</td><td data-sort-value="${Number(order.tokens_total)||0}">${medranoOrderTokensCell(order)}</td><td>${escapeHtml(order.nombre_paciente||'—')}</td><td data-sort-value="${escapeHtml(order.fecha||'')}">${order.fecha?parse(order.fecha).toLocaleDateString('es-AR'):'—'}</td><td>${escapeHtml(order.eliminada_por_nombre||'—')}</td><td data-sort-value="${escapeHtml(order.eliminada_at||'')}">${order.eliminada_at?new Date(order.eliminada_at).toLocaleString('es-AR'):'—'}</td><td>${escapeHtml(order.motivo_eliminacion||'—')}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay comandas eliminadas.</td></tr>'}</tbody>
+      <tbody>${rows.length?rows.map(order=>`<tr><td>${medranoOrderProductCell(order)}</td><td data-sort-value="${Number(order.tokens_total)||0}">${medranoOrderTokensCell(order)}</td><td>${escapeHtml(order.nombre_paciente||'—')}</td><td data-sort-value="${escapeHtml(order.fecha||'')}">${order.fecha?parse(order.fecha).toLocaleDateString('es-AR'):'—'}</td><td>${escapeHtml(order.eliminada_por_nombre||'—')}</td><td data-sort-value="${escapeHtml(order.eliminada_at||'')}">${order.eliminada_at?fechaComprobante(order.eliminada_at):'—'}</td><td>${escapeHtml(order.motivo_eliminacion||'—')}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay comandas eliminadas.</td></tr>'}</tbody>
     </table></div></section>`;
 }
 function renderMedranoDeletedOrders(medranoNav,bindModuleNav){
@@ -2664,7 +2664,7 @@ function renderMedranoOrderHistoryDay(medranoNav,bindModuleNav,dateKey){
     ${stockTableToolbar('Buscar por producto, cantidad, paciente o fecha...')}
     <div class="stock-table-wrap"><table class="stock-table medrano-orders-table medrano-order-history-table">
       <thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="number">Tokens</th><th data-sort-type="text">Nombre de paciente</th><th data-sort-type="date">Fecha de comanda</th><th data-sort-type="date">Pagada el</th><th data-sort-type="date">Dispensada el</th><th data-sort-type="text">Confirmada por</th>${canManageMedrano()?'<th>Acciones</th>':''}</tr></thead>
-      <tbody>${rows.length?rows.map(o=>`<tr><td>${medranoOrderProductCell(o)}</td><td data-sort-value="${Number(o.tokens_total)||0}">${medranoOrderTokensCell(o)}</td><td>${escapeHtml(o.nombre_paciente||'—')}</td><td data-sort-value="${escapeHtml(o.fecha||'')}">${o.fecha?parse(o.fecha).toLocaleDateString('es-AR'):'—'}</td><td data-sort-value="${escapeHtml(o.pagada_at||'')}">${escapeHtml(medranoOrderPaidAt(o))}</td><td data-sort-value="${escapeHtml(o.dispensada_at||'')}">${o.dispensada_at?new Date(o.dispensada_at).toLocaleString('es-AR'):'—'}</td><td>${escapeHtml(o.dispensada_por_nombre||'—')}</td>${canManageMedrano()?`<td>${medranoOrderOptionsHtml(o)}</td>`:''}</tr>`).join(''):`<tr data-empty-row="1"><td colspan="${canManageMedrano()?8:7}">No hay comandas dispensadas para esta fecha.</td></tr>`}</tbody>
+      <tbody>${rows.length?rows.map(o=>`<tr><td>${medranoOrderProductCell(o)}</td><td data-sort-value="${Number(o.tokens_total)||0}">${medranoOrderTokensCell(o)}</td><td>${escapeHtml(o.nombre_paciente||'—')}</td><td data-sort-value="${escapeHtml(o.fecha||'')}">${o.fecha?parse(o.fecha).toLocaleDateString('es-AR'):'—'}</td><td data-sort-value="${escapeHtml(o.pagada_at||'')}">${escapeHtml(medranoOrderPaidAt(o))}</td><td data-sort-value="${escapeHtml(o.dispensada_at||'')}">${o.dispensada_at?fechaComprobante(o.dispensada_at):'—'}</td><td>${escapeHtml(o.dispensada_por_nombre||'—')}</td>${canManageMedrano()?`<td>${medranoOrderOptionsHtml(o)}</td>`:''}</tr>`).join(''):`<tr data-empty-row="1"><td colspan="${canManageMedrano()?8:7}">No hay comandas dispensadas para esta fecha.</td></tr>`}</tbody>
     </table></div>
   </section>`;
   bindModuleNav();bindStockTableTools(app);
@@ -2808,12 +2808,12 @@ function medranoCashMovementDetail(movement){
 }
 function medranoCashMovementTable(rows,dateColumn=false){
   const users=new Map((state.perfiles||[]).map(profile=>[String(profile.id),profile.nombre||profile.email||'Usuario']));
-  return `<div class="stock-table-wrap"><table class="stock-table caja-movements-table"><thead><tr><th>${dateColumn?'Fecha y hora':'Hora'}</th><th>Tipo</th><th>Medio</th><th>Concepto</th><th>Detalle de la comanda</th><th>Tokens</th><th>Monto</th><th>Registrado por</th></tr></thead><tbody>${rows.length?rows.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',...(dateColumn?{}:{hour:'2-digit',minute:'2-digit'})})}</td><td>${m.tipo==='ingreso'?'Ingreso':'Egreso'}</td><td>${m.medio==='efectivo'?'Efectivo':'Digital'}</td><td>${escapeHtml(m.concepto)}</td><td>${medranoCashMovementDetail(m)}</td><td>${m.tokens?formatTokens(m.tokens):'—'}</td><td class="${m.tipo==='ingreso'?'cash-positive':'cash-negative'}">${m.tipo==='ingreso'?'+':'−'} ${formatMoney(m.monto)}</td><td>${escapeHtml(users.get(String(m.creado_por))||'Usuario')}</td></tr>`).join(''):'<tr><td colspan="8" class="muted">Todavía no hay movimientos en este día.</td></tr>'}</tbody></table></div>`;
+  return `<div class="stock-table-wrap"><table class="stock-table caja-movements-table"><thead><tr><th>${dateColumn?'Fecha y hora':'Hora'}</th><th>Tipo</th><th>Medio</th><th>Concepto</th><th>Detalle de la comanda</th><th>Tokens</th><th>Monto</th><th>Registrado por</th></tr></thead><tbody>${rows.length?rows.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('es-AR',{hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires',...(dateColumn?{}:{hour:'2-digit',minute:'2-digit'})})}</td><td>${m.tipo==='ingreso'?'Ingreso':'Egreso'}</td><td>${m.medio==='efectivo'?'Efectivo':'Digital'}</td><td>${escapeHtml(m.concepto)}</td><td>${medranoCashMovementDetail(m)}</td><td>${m.tokens?formatTokens(m.tokens):'—'}</td><td class="${m.tipo==='ingreso'?'cash-positive':'cash-negative'}">${m.tipo==='ingreso'?'+':'−'} ${formatMoney(m.monto)}</td><td>${escapeHtml(users.get(String(m.creado_por))||'Usuario')}</td></tr>`).join(''):'<tr><td colspan="8" class="muted">Todavía no hay movimientos en este día.</td></tr>'}</tbody></table></div>`;
 }
 function medranoTokenMovementTable(rows,dateColumn=false){
   const patients=new Map((state.medranoPatients||[]).map(patient=>[String(patient.id),medranoPatientName(patient)]));
   const sorted=[...(rows||[])].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
-  return `<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th>${dateColumn?'Fecha y hora':'Hora'}</th><th>Paciente</th><th>Movimiento</th><th>Detalle</th><th>Saldo</th></tr></thead><tbody>${sorted.length?sorted.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',...(dateColumn?{}:{hour:'2-digit',minute:'2-digit'})})}</td><td>${escapeHtml(patients.get(String(m.paciente_id))||'Paciente')}</td><td>${Number(m.tokens)>0?'+':''}${formatTokens(m.tokens)}</td><td>${escapeHtml(m.detalle)}</td><td>${formatTokens(m.saldo_nuevo)}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Todavía no hay movimientos de Tokens en este día.</td></tr>'}</tbody></table></div>`;
+  return `<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th>${dateColumn?'Fecha y hora':'Hora'}</th><th>Paciente</th><th>Movimiento</th><th>Detalle</th><th>Saldo</th></tr></thead><tbody>${sorted.length?sorted.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('es-AR',{hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires',...(dateColumn?{}:{hour:'2-digit',minute:'2-digit'})})}</td><td>${escapeHtml(patients.get(String(m.paciente_id))||'Paciente')}</td><td>${Number(m.tokens)>0?'+':''}${formatTokens(m.tokens)}</td><td>${escapeHtml(m.detalle)}</td><td>${formatTokens(m.saldo_nuevo)}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Todavía no hay movimientos de Tokens en este día.</td></tr>'}</tbody></table></div>`;
 }
 function medranoCashClosingForDay(day){return (state.medranoCashClosings||[]).find(closing=>closing.fecha===day)||null}
 function medranoCashDifference(value){
@@ -2823,7 +2823,7 @@ function medranoCashDifference(value){
 function medranoCashClosingMarkup(closing){
   if(!closing)return '';
   const user=(state.perfiles||[]).find(profile=>String(profile.id)===String(closing.cerrado_por));
-  return `<section class="panel caja-closing-card"><div class="stock-section-head"><div><h3 class="status-heading-completed">Arqueo realizado</h3><p class="muted">${new Date(closing.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})} · ${escapeHtml(user?.nombre||user?.email||'Administrador')}</p></div><span class="preparation-badge preparation-listo">Caja cerrada</span></div><div class="stock-table-wrap"><table class="stock-table caja-closing-table"><thead><tr><th>Medio</th><th>Esperado</th><th>Real</th><th>Diferencia</th></tr></thead><tbody><tr><td>Efectivo</td><td>${formatMoney(closing.efectivo_esperado)}</td><td><strong>${formatMoney(closing.efectivo_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_efectivo)}</td></tr><tr><td>${closing.digital_diario?'Digital del día':'Digital (arqueo anterior)'}</td><td>${formatMoney(closing.digital_esperado)}</td><td><strong>${formatMoney(closing.digital_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_digital)}</td></tr></tbody></table></div>${closing.observaciones?`<p class="caja-closing-notes"><strong>Observaciones:</strong> ${escapeHtml(closing.observaciones)}</p>`:''}</section>`;
+  return `<section class="panel caja-closing-card"><div class="stock-section-head"><div><h3 class="status-heading-completed">Arqueo realizado</h3><p class="muted">${new Date(closing.created_at).toLocaleString('es-AR',{hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'})} · ${escapeHtml(user?.nombre||user?.email||'Administrador')}</p></div><span class="preparation-badge preparation-listo">Caja cerrada</span></div><div class="stock-table-wrap"><table class="stock-table caja-closing-table"><thead><tr><th>Medio</th><th>Esperado</th><th>Real</th><th>Diferencia</th></tr></thead><tbody><tr><td>Efectivo</td><td>${formatMoney(closing.efectivo_esperado)}</td><td><strong>${formatMoney(closing.efectivo_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_efectivo)}</td></tr><tr><td>${closing.digital_diario?'Digital del día':'Digital (arqueo anterior)'}</td><td>${formatMoney(closing.digital_esperado)}</td><td><strong>${formatMoney(closing.digital_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_digital)}</td></tr></tbody></table></div>${closing.observaciones?`<p class="caja-closing-notes"><strong>Observaciones:</strong> ${escapeHtml(closing.observaciones)}</p>`:''}</section>`;
 }
 function openMedranoCashDialog(){
   return prepararFormularioCaja('registrar_movimiento_caja',()=>{
@@ -2861,7 +2861,7 @@ async function prepararFormularioCaja(operacion,abrir){
   finally{aperturasCaja.delete(operacion)}
 }
 function fechaComprobante(creado){
-  return new Date(creado).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'});
+  return new Date(creado).toLocaleString('es-AR',{hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'});
 }
 async function resolverIntentoPendiente(operacion){
   const key='rainbows.caja.v94.'+state.session.user.id+'.'+operacion;
@@ -3866,7 +3866,7 @@ async function openSupplyHistory(){
   try{
     const q=await db.from('palestina_aplicaciones').select('*,palestina_aplicacion_insumos(*)').order('created_at',{ascending:false}).limit(100);if(q.error)throw q.error;
     if(!dlg.isConnected)return;
-    dlg.querySelector('[data-history]').innerHTML='<p class="muted">Últimas 100 aplicaciones. Las anuladas conservan su detalle.</p>'+(q.data.map(a=>`<article class="supply-material"><strong>${escapeHtml(a.sala_nombre)} · ${escapeHtml(a.tarea_nombre)} · ${escapeHtml(a.fecha)}</strong><span>${a.anulada_at?'Anulada · stock devuelto':'Aplicada'} · ${escapeHtml(new Date(a.created_at).toLocaleString('es-AR'))}</span><span>${escapeHtml(a.receta)}${a.litros!==null?` · ${Number(a.litros)} L de agua`:''}</span><span>Registrado por: ${escapeHtml(a.actor_nombre)} · Realizaron: ${escapeHtml(a.empleados_nombres.join(', '))}</span>${a.palestina_aplicacion_insumos.map(i=>`<span>${Number(i.cantidad).toLocaleString('es-AR')} ${escapeHtml(i.unidad)} · ${escapeHtml(i.nombre)}</span>`).join('')||'<span>Sin consumo registrado</span>'}${a.observaciones?`<p>${escapeHtml(a.observaciones)}</p>`:''}${a.anulada_at?`<small>Anulada: ${escapeHtml(new Date(a.anulada_at).toLocaleString('es-AR'))} · ${escapeHtml(a.anulada_nombre||'Usuario')}</small>`:''}</article>`).join('')||'Todavía no hay aplicaciones registradas.');
+    dlg.querySelector('[data-history]').innerHTML='<p class="muted">Últimas 100 aplicaciones. Las anuladas conservan su detalle.</p>'+(q.data.map(a=>`<article class="supply-material"><strong>${escapeHtml(a.sala_nombre)} · ${escapeHtml(a.tarea_nombre)} · ${escapeHtml(a.fecha)}</strong><span>${a.anulada_at?'Anulada · stock devuelto':'Aplicada'} · ${escapeHtml(fechaComprobante(a.created_at))}</span><span>${escapeHtml(a.receta)}${a.litros!==null?` · ${Number(a.litros)} L de agua`:''}</span><span>Registrado por: ${escapeHtml(a.actor_nombre)} · Realizaron: ${escapeHtml(a.empleados_nombres.join(', '))}</span>${a.palestina_aplicacion_insumos.map(i=>`<span>${Number(i.cantidad).toLocaleString('es-AR')} ${escapeHtml(i.unidad)} · ${escapeHtml(i.nombre)}</span>`).join('')||'<span>Sin consumo registrado</span>'}${a.observaciones?`<p>${escapeHtml(a.observaciones)}</p>`:''}${a.anulada_at?`<small>Anulada: ${escapeHtml(fechaComprobante(a.anulada_at))} · ${escapeHtml(a.anulada_nombre||'Usuario')}</small>`:''}</article>`).join('')||'Todavía no hay aplicaciones registradas.');
   }catch(error){if(dlg.isConnected)dlg.querySelector('[data-history]').textContent=error.message}
 }
 
@@ -4877,7 +4877,7 @@ function renderPalestinaTransfers(){
   const inTransitHtml=inTransit.length?`<section class="panel transfer-panel"><div class="stock-section-head"><div><h3>En viaje a Medrano</h3><p class="muted">Estas cantidades ya salieron del stock disponible de Palestina y todavía no ingresaron al stock de Medrano.</p></div><span class="transfer-badge en-viaje">${inTransit.length} envío${inTransit.length===1?'':'s'}</span></div><div class="transfer-list">${inTransit.map(t=>{const items=transferItems(t.id);return `<div class="transfer-card"><div class="transfer-card-head"><div><strong>${escapeHtml(t.sala_origen||'Palestina')} · Ciclo ${escapeHtml(String(t.ciclo_numero??'—'))}</strong><span>${t.fecha_envio?parse(t.fecha_envio).toLocaleDateString('es-AR'):'—'} · ${formatGrams(transferSentTotal(t))}</span></div><span class="transfer-badge en-viaje">En viaje</span></div><div class="transfer-items-mini">${items.map(i=>`<span><strong>${escapeHtml(i.numero_lote||'—')}</strong> · ${escapeHtml(i.nombre_historico||'Sin genética')} · ${formatGrams(i.gramos_enviados)}</span>`).join('')}</div></div>`}).join('')}</div></section>`:'';
   const diffHtml=differences.length?`<section class="panel transfer-panel transfer-alert"><div class="stock-section-head"><div><h3>⚠ Diferencias de recepción en Medrano</h3><p class="muted">Revisá cada diferencia y cerrala indicando qué ocurrió con ese stock.</p></div><span class="transfer-badge diferencia">${differences.length} alerta${differences.length===1?'':'s'}</span></div><div class="transfer-list">${differences.map(t=>{
     const items=transferItems(t.id).filter(i=>Math.abs(transferDifferenceAmount(i))>=0.005&&!transferDifferenceResolved(i));
-    return `<div class="transfer-card"><div class="transfer-card-head"><div><strong>${escapeHtml(t.sala_origen||'Palestina')} · Ciclo ${escapeHtml(String(t.ciclo_numero??'—'))}</strong><span>Recibido ${t.fecha_recepcion?new Date(t.fecha_recepcion).toLocaleString('es-AR'):'—'}</span></div><span class="transfer-badge diferencia">Con diferencia</span></div><div class="transfer-diff-grid">${items.map(i=>{
+    return `<div class="transfer-card"><div class="transfer-card-head"><div><strong>${escapeHtml(t.sala_origen||'Palestina')} · Ciclo ${escapeHtml(String(t.ciclo_numero??'—'))}</strong><span>Recibido ${t.fecha_recepcion?fechaComprobante(t.fecha_recepcion):'—'}</span></div><span class="transfer-badge diferencia">Con diferencia</span></div><div class="transfer-diff-grid">${items.map(i=>{
       const d=transferDifferenceAmount(i);
       const actions=d<0
         ? `<details class="transfer-resolve-menu"><summary class="secondary compact-button">Resolver</summary><div class="transfer-resolve-options"><button type="button" class="secondary compact-button" data-resolve-transfer-item="${i.id}" data-resolution="recuperado_palestina">Recuperado</button><button type="button" class="danger compact-button" data-resolve-transfer-item="${i.id}" data-resolution="perdida">Registrar pérdida</button></div></details>`
@@ -5065,8 +5065,51 @@ function renderStockCycleDetail(cycle,canManage){
   <section class="panel stock-detail-panel"><div class="stock-section-head"><div><h3>Registro de movimientos</h3><p class="muted">Agrupado por día. Abrí una fecha para ver el detalle completo.</p></div>${canManage?`<button class="primary compact-button" data-stock-add-cycle="${cycle.id}">+ Movimiento</button>`:''}</div>${renderPalestinaMovementDays(movements)}</section>`;
 }
 
+let stockTransferForm=null;
+function transferPrefix(){return 'rainbows.traspaso.v97.'+state.session.user.id+':'}
+function pendingStockTransfer(prefix){
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key?.startsWith(prefix)){
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(saved)return saved;
+    }
+  }
+  return null;
+}
+function displayStockTransferAttempt(attempt){
+  $('stock-movement-fields').hidden=Boolean(attempt);
+  const info=$('stock-transfer-pending');
+  info.hidden=!attempt;
+  if(attempt)info.textContent='Envío a Medrano pendiente de confirmación · '+attempt.p_fecha+' · '+attempt.p_items.map(item=>{
+    const stock=state.stockItems.find(row=>row.id===item.existencia_id);
+    return (stock?.numero_lote||stock?.nombre_historico||item.existencia_id)+' ('+formatGrams(item.gramos)+')';
+  }).join(', ')+'. Reintentá para confirmar este mismo envío.';
+  $('save-stock-movement').textContent=attempt?'Reintentar envío':'Guardar movimientos';
+}
+async function submitStockTransfer(form){
+  const attempt=form.attempt;
+  if(form.prefix!==transferPrefix())throw new Error('Cambió el usuario. Volvé a abrir el formulario.');
+  const key=form.prefix+attempt.p_solicitud;
+  // Un reintento usa los datos enviados, incluso si el saldo visible ya cambió.
+  const result=await db.rpc('crear_transferencia_medrano_v95',attempt);
+  if(result.error){
+    if(/^[0-9A-Z]{5}$/.test(result.error.code||'')&&!/^(08|57)/.test(result.error.code)){
+      localStorage.removeItem(key);
+      form.attempt=null;
+      if(form===stockTransferForm)displayStockTransferAttempt(null);
+    }
+    throw result.error;
+  }
+  if(!result.data)throw new Error('No se pudo confirmar el envío. Tocá Reintentar envío.');
+  localStorage.removeItem(key);
+}
 function openStockMovement(preselectedCycleId=null){
   if(!canManagePalestina())return;
+  try{
+    const prefix=transferPrefix(),attempt=pendingStockTransfer(prefix);
+    stockTransferForm={prefix,attempt,id:attempt?.p_solicitud||crypto.randomUUID()};
+  }catch{alert('No se pudo leer el almacenamiento de envíos. Revisalo antes de continuar.');return}
   const cycles=state.stockCycles.filter(c=>!state.stockRoom||c.sala===state.stockRoom).sort((a,b)=>a.sala.localeCompare(b.sala)||Number(b.ciclo)-Number(a.ciclo));
   const cycleId=preselectedCycleId||state.stockCycle||cycles[0]?.id||'';
   $('stock-movement-cycle').innerHTML=cycles.map(c=>`<option value="${c.id}" ${String(c.id)===String(cycleId)?'selected':''}>${escapeHtml(c.sala)} · Ciclo ${c.ciclo}</option>`).join('');
@@ -5076,7 +5119,9 @@ function openStockMovement(preselectedCycleId=null){
   $('stock-movement-notes').value='';
   if($('stock-movement-search'))$('stock-movement-search').value='';
   updateStockMovementItems();
+  displayStockTransferAttempt(stockTransferForm.attempt);
   $('stock-movement-dialog').showModal();
+  return !stockTransferForm.attempt;
 }
 function stockMovementSelectableItems(){
   const cycleId=$('stock-movement-cycle').value;
@@ -5174,6 +5219,13 @@ function updateStockMovementSummary(){
 }
 async function saveStockMovement(){
   if(!canManagePalestina())throw new Error('No tenés permiso para registrar movimientos de Stock Palestina.');
+  const form=stockTransferForm;
+  if(!form||form.prefix!==transferPrefix())throw new Error('Volvé a abrir el movimiento con tu usuario.');
+  if(form.attempt){
+    await submitStockTransfer(form);
+    if(form===stockTransferForm){closeDialog('stock-movement-dialog');await refresh()}
+    return;
+  }
   const cycleId=$('stock-movement-cycle').value;
   const type=$('stock-movement-type').value;
   const rows=selectedStockMovementRows();
@@ -5204,8 +5256,12 @@ async function saveStockMovement(){
     const missingLot=payloads.find(p=>!String(p.numero_lote||'').trim());
     if(missingLot)throw new Error(`No se puede enviar ${missingLot.nombre_historico||'una genética'} a Medrano porque no tiene número de lote.`);
     const rpcItems=payloads.map(p=>({existencia_id:p.existencia_id,gramos:p.gramos}));
-    const q=await db.rpc('crear_transferencia_medrano',{p_ciclo_id:cycleId,p_fecha:date,p_observaciones:notes,p_items:rpcItems});
-    if(q.error)throw q.error;
+    const attempt={p_solicitud:form.id,p_ciclo_id:cycleId,p_fecha:date,p_observaciones:notes,p_items:rpcItems};
+    localStorage.setItem(form.prefix+form.id,JSON.stringify(attempt));
+    form.attempt=attempt;
+    displayStockTransferAttempt(attempt);
+    await submitStockTransfer(form);
+    if(form!==stockTransferForm)return;
   }else{
     const q=await db.from('stock_movimientos').insert(payloads);
     if(q.error)throw q.error;
@@ -5235,7 +5291,7 @@ function renderHistory(){
 const BACKUP_FUNCTION='rainbows-backups';
 function backupDate(value){
   if(!value)return'—';
-  return new Date(value).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Argentina/Buenos_Aires'});
+  return new Date(value).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'});
 }
 function backupSize(bytes){
   const n=Number(bytes||0);
@@ -5529,7 +5585,7 @@ async function start(session){
 
   try{
     const minimum=await db.rpc('rainbows_version_minima');
-    if(minimum.error)throw new Error('No se pudo verificar la versión de Supabase. Revisá la conexión y que esté instalado el SQL 3.26.96.');
+    if(minimum.error)throw new Error('No se pudo verificar la versión de Supabase. Revisá la conexión y que esté instalado el SQL 3.26.97.');
     if(APP_VERSION.localeCompare(minimum.data,'en',{numeric:true})<0)throw new Error('Recargá Rainbows para continuar con la versión actualizada.');
     await load();
     if(!state.profile){const message='Tu cuenta no tiene un perfil habilitado. Pedile acceso a un administrador.';$('auth-message').textContent=message;await db.auth.signOut();throw new Error(message);}
@@ -6380,7 +6436,7 @@ function executeVoiceStockMovementAction(rawText){
   }
   const type=text.includes('entrada')?'entrada':'salida';
   const d=voiceHasExplicitDate(text)?voiceDateFromText(text):today();
-  openStockMovement(context.cycle.id);
+  if(!openStockMovement(context.cycle.id))return {ok:true,message:'Revisá el envío pendiente antes de preparar otro movimiento.'};
   $('stock-movement-type').value=type;updateStockMovementItems();
   $('stock-movement-date').value=ymd(d);
   if(text.includes('medrano'))$('stock-movement-destination').value='Medrano';
