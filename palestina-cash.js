@@ -103,7 +103,7 @@ export function createPalestinaCashController(ctx){
    const q=await db.from('palestina_caja_auditoria').select('*').eq('entidad_id',id).order('fecha',{ascending:false});if(q.error)throw q.error;if(!dlg.isConnected)return;
    dlg.querySelector('[data-history]').innerHTML=q.data.map(a=>{
     const describe=v=>v?`${v.fecha||''} · ${v.articulo||'Efectivo al comenzar'} · ${money(v.monto)}${v.tipo?' · '+labels[v.tipo]:''}${v.medio?' · '+labels[v.medio]:''}${v.cantidad?' · Cantidad '+v.cantidad:''}${v.categoria_id?' · '+(data.categorias.find(c=>c.id===v.categoria_id)?.nombre||'Categoría anterior'):''}${v.notas?' · '+v.notas:''}`:'—';
-    return `<article class="pc-audit"><strong>${esc({alta:'Alta',correccion:'Corrección',anulacion:'Anulación'}[a.accion]||a.accion)}</strong><span>${esc(new Date(a.fecha).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}))} · ${esc(a.usuario_nombre||'Usuario')}</span>${a.antes?`<span>Antes: ${esc(describe(a.antes))}</span>`:''}<span>Después: ${esc(describe(a.despues))}</span>${a.motivo?`<p>Motivo: ${esc(a.motivo)}</p>`:''}</article>`;
+    return `<article class="pc-audit"><strong>${esc({alta:'Alta',correccion:'Corrección',anulacion:'Anulación'}[a.accion]||a.accion)}</strong><span>${esc(new Date(a.fecha).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hourCycle:'h23'}))} · ${esc(a.usuario_nombre||'Usuario')}</span>${a.antes?`<span>Antes: ${esc(describe(a.antes))}</span>`:''}<span>Después: ${esc(describe(a.despues))}</span>${a.motivo?`<p>Motivo: ${esc(a.motivo)}</p>`:''}</article>`;
    }).join('')||'<p>Sin cambios registrados.</p>';
   }catch(e){if(dlg.isConnected)dlg.querySelector('[data-history]').textContent=errorText(e)}
  }
