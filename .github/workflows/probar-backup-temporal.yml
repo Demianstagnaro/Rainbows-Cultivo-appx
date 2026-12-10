@@ -1,0 +1,125 @@
+name: Probar backup en base temporal
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: ID del backup cifrado
+        required: true
+        type: string
+        default: '16419404179'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  ensayo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Preparar Supabase temporal
+        run: |
+          set -eu
+          mkdir -m 700 "$RUNNER_TEMP/rainbows-ensayo"
+          cd "$RUNNER_TEMP/rainbows-ensayo"
+          supabase init
+          sed -i 's/^project_id = .*/project_id = "rainbows-ensayo"/' supabase/config.toml
+          supabase start -x studio,postgres-meta,kong,postgrest,realtime,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor > inicio.log 2>&1 || { echo "Falló el inicio de Supabase local"; exit 1; }
+          # Auth y Storage ya crearon sus esquemas. Aislar la base antes de cargar datos.
+          db=supabase_db_rainbows-ensayo
+          for network in $(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$db"); do
+            docker network disconnect "$network" "$db"
+          done
+          docker exec "$db" psql -X -U postgres -d postgres -Atc 'select 1' | grep -qx 1
+
+      - name: Descargar backup del workflow de Rainbows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rainbows-ensayo"
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$api/artifacts/$ARTIFACT_ID" > artifact.json
+          jq -e '.expired == false and (.name | startswith("rainbows-backup-"))' artifact.json >/dev/null
+          run=$(jq -er '.workflow_run.id' artifact.json)
+          expected=$(gh api "$api/workflows/backup-database.yml" --jq .id)
+          actual=$(gh api "$api/runs/$run" --jq .workflow_id)
+          test "$actual" = "$expected"
+          gh api "$api/artifacts/$ARTIFACT_ID/zip" > backup.zip
+          entry=$(unzip -Z1 backup.zip)
+          [[ "$entry" =~ ^rainbows-backup-[0-9]{8}-[0-9]{6}\.tar\.gz\.gpg$ ]]
+          unzip -p backup.zip "$entry" > backup.gpg
+
+      - name: Descifrar y verificar la integridad
+        env:
+          BACKUP_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/rainbows-ensayo"
+          printf '%s' "$BACKUP_KEY" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 -o backup.tar.gz -d backup.gpg
+          tar -xzf backup.tar.gz -- roles.sql schema.sql data.sql metadata.json SHA256SUMS
+          sha256sum --check SHA256SUMS
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.repository == $repo' metadata.json >/dev/null
+
+      - name: Restaurar en la base aislada
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rainbows-ensayo"
+          db=supabase_db_rainbows-ensayo
+          { cat roles.sql schema.sql; echo 'SET session_replication_role = replica;'; cat data.sql; } |
+            docker exec -i "$db" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction -f - > restauracion.log 2>&1 || {
+              echo "Falló la carga de la copia en PostgreSQL temporal. Se omite el contenido SQL del log para proteger los datos."; exit 1;
+            }
+
+      - name: Comparar registros del backup y la base restaurada
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rainbows-ensayo"
+          python3 - <<'PY'
+          import os, re, subprocess
+          tables = ("perfiles", "medrano_pacientes", "medrano_comandas", "stock_movimientos")
+          counts = {}
+          table = None
+          with open("data.sql", "rb") as sql:
+              for line in sql:
+                  if table is not None:
+                      if line.rstrip(b"\r\n") == b"\\.":
+                          table = None
+                      else:
+                          counts[table] += 1
+                      continue
+                  header = re.fullmatch(rb'COPY "?public"?\."?(\w+)"? \(.*\) FROM stdin;\s*', line)
+                  if header and header[1].decode() in tables:
+                      table = header[1].decode()
+                      counts.setdefault(table, 0)
+          if table is not None or set(counts) != set(tables):
+              raise SystemExit("La copia no contiene los cuatro bloques COPY completos.")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("| Tabla | Backup | Restaurada |\n|---|---:|---:|", file=summary)
+              for name in tables:
+                  result = subprocess.check_output(["docker","exec","supabase_db_rainbows-ensayo",
+                      "psql","-XAt","-U","postgres","-d","postgres","-c",f"select count(*) from public.{name}"])
+                  actual = int(result.strip())
+                  print(f"| {name} | {counts[name]} | {actual} |", file=summary)
+                  if counts[name] != actual:
+                      raise SystemExit(f"Diferencia de registros en {name}")
+          PY
+
+      - name: Eliminar entorno y archivos temporales
+        if: always()
+        run: |
+          dir="$RUNNER_TEMP/rainbows-ensayo"
+          if test -d "$dir"; then
+            cd "$dir"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            cd "$RUNNER_TEMP"
+            rm -rf -- "$dir"
+          fi
