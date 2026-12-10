@@ -170,3 +170,15 @@ test('el calendario marca la sala y el día de poda, corte de esquejes y cosecha
  assert.doesNotMatch(markup('Flora 2','2026-10-20'),/calendar-event/);
  assert.doesNotMatch(markup('Flora 1','2026-10-21',[{room:'Flora 1',task:'Esquejes',continuationDay:2}]),/>Esquejes</);
 });
+
+test('al mover la cosecha de Flora 1 el aviso cambia de fecha solo en esa sala',()=>{
+  const original=calendar.parse('2026-12-16');
+  const nueva=calendar.parse('2026-12-18');
+  const cosecha={room:'Flora 1',task:'Cosecha'};
+  const tareasOriginales=calendar.routine(original).filter(t=>t.room!==cosecha.room || t.task!==cosecha.task);
+  const tareasNuevas=[...calendar.routine(nueva),cosecha];
+  assert.doesNotMatch(calendar.calendarRoomMarkup(room('Flora 1'),original,tareasOriginales),/>COSECHA</);
+  assert.match(calendar.calendarRoomMarkup(room('Flora 3'),original,tareasOriginales),/>COSECHA</);
+  assert.match(calendar.calendarRoomMarkup(room('Flora 1'),nueva,tareasNuevas),/>COSECHA</);
+  assert.doesNotMatch(calendar.calendarRoomMarkup(room('Flora 3'),nueva,tareasNuevas),/>COSECHA</);
+});
