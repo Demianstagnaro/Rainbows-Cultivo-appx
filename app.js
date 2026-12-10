@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.99';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.100';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.99';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.100';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.99';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.100';
 
-const APP_VERSION='3.26.99';
+const APP_VERSION='3.26.100';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -121,7 +121,7 @@ function calendarRoomState(room,date){
 function calendarRoomMarkup(room,date,dayTasks){
   const names=new Set(dayTasks.filter(t=>t.room===room.name&&!(t.continuationDay>1)).map(t=>t.task));
   const badges=[];
-  if(harvest(room,date))badges.push('<span class="calendar-room-harvest-badge">COSECHA</span>');
+  if(names.has('Cosecha'))badges.push('<span class="calendar-room-harvest-badge">COSECHA</span>');
   for(const [task,label,style] of [['Poda bajos','Poda bajos','prune'],['Schwazzing','Poda S4','prune'],['Esquejes','Esquejes','cut']]){
     if(names.has(task))badges.push(`<span class="calendar-event ${style}" title="${task} · ${room.name}">${label}</span>`);
   }
