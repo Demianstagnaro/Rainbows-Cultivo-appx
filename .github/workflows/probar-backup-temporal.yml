@@ -107,6 +107,23 @@ jobs:
           matches = re.findall(r"(?m)^psql:/tmp/(roles|schema|data)\.sql:(\d+): (?:ERROR|FATAL):\s*([A-Z0-9]{5}):", log)
           if matches:
               stage, line, code = matches[0]
+              if code == "42703":
+                  pattern = r'^psql:/tmp/\w+\.sql:\d+: ERROR:\s+42703:\s+column "([A-Za-z_][A-Za-z0-9_]*)"(?: of relation "([A-Za-z_][A-Za-z0-9_]*)")? does not exist'
+                  column = re.search(pattern, log, re.MULTILINE)
+                  if column:
+                      print(f"::error::Columna ausente {column[1]}, tabla {column[2] or 'sin identificar'}.")
+                  with open(stage + ".sql", errors="replace") as dump:
+                      table = None
+                      for number, statement in enumerate(dump, 1):
+                          header = re.match(r'^COPY ((?:"?[A-Za-z_][A-Za-z0-9_]*"?\.)?"?[A-Za-z_][A-Za-z0-9_]*"?) \(', statement)
+                          if header:
+                              table = header[1]
+                          if number == int(line):
+                              if table:
+                                  print(f"::error::Bloque COPY de {table}.")
+                              break
+                          if statement.rstrip() == r"\.":
+                              table = None
               check = re.search('(?m)^psql:/tmp/\\w+\\.sql:\\d+: ERROR:\\s+23514:.*?relation "([\\w$]+)" violates check constraint "([\\w$]+)"', log)
               if check:
                   print(f"::error::Tabla {check[1]}, restricción CHECK {check[2]}.")
