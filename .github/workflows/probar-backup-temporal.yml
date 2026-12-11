@@ -7,7 +7,7 @@ on:
         description: ID del backup cifrado
         required: true
         type: string
-        default: '16419404179'
+        default: '16565990469'
 
 permissions:
   actions: read
@@ -28,6 +28,7 @@ jobs:
           mkdir -m 700 "$RUNNER_TEMP/rainbows-ensayo"
           cd "$RUNNER_TEMP/rainbows-ensayo"
           mkdir -p supabase/.temp
+          printf %s v1.106.6 > supabase/.temp/storage-version
           printf %s v2.199.0 > supabase/.temp/gotrue-version
           printf '%s\n' 'project_id = "rainbows-ensayo"' '[db]' 'major_version = 17' > supabase/config.toml
           # La salida normal de start puede incluir credenciales locales.
@@ -48,6 +49,10 @@ jobs:
           db=supabase_db_rainbows-ensayo
           if ! docker exec "$db" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select to_regclass('auth.custom_oauth_providers') is not null" | grep -qx t; then
             echo "::error::Supabase Auth no creó auth.custom_oauth_providers en la base temporal."
+            exit 1
+          fi
+          if ! docker exec "$db" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select exists (select from information_schema.columns where table_schema='storage' and table_name='buckets' and column_name='versioning_status')" | grep -qx t; then
+            echo "::error::Storage temporal no instaló la columna storage.buckets.versioning_status."
             exit 1
           fi
           networks=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$db")
