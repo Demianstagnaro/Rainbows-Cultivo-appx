@@ -29,12 +29,27 @@ jobs:
           cd "$RUNNER_TEMP/rainbows-ensayo"
           mkdir -p supabase
           printf '%s\n' 'project_id = "rainbows-ensayo"' > supabase/config.toml
-          supabase start -x studio,postgres-meta,kong,postgrest,realtime,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor > inicio.log 2>&1 || { echo "Falló el inicio de Supabase local"; exit 1; }
-          # Auth y Storage ya crearon sus esquemas. Aislar la base antes de cargar datos.
+          # La salida normal de start puede incluir credenciales locales.
+          # Mostrar solo errores del arranque, antes de descargar el respaldo.
+          if ! supabase start > inicio.log 2>&1; then
+            python3 - <<'PYLOG'
+          import re
+          from pathlib import Path
+          lines = Path("inicio.log").read_text(errors="replace").splitlines()
+          for line in [x for x in lines if re.search(r'error|fail|unhealthy|denied|timeout|invalid|no space|cannot|refused|not found|rate limit', x, re.I)][-25:]:
+              if re.search(r'password|secret|token|api.?key|authorization|postgres(?:ql)?://|eyJ|sb_(?:publishable|secret)_', line, re.I):
+                  continue
+              print(line[:400])
+          PYLOG
+            echo "::error::Falló el arranque del entorno temporal"
+            exit 1
+          fi
           db=supabase_db_rainbows-ensayo
-          for network in $(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$db"); do
+          networks=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$db")
+          for network in $networks; do
             docker network disconnect "$network" "$db"
           done
+          test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' "$db")" = 0
           docker exec "$db" psql -X -U postgres -d postgres -Atc 'select 1' | grep -qx 1
 
       - name: Descargar backup del workflow de Rainbows
