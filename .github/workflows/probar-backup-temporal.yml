@@ -27,8 +27,9 @@ jobs:
           set -eu
           mkdir -m 700 "$RUNNER_TEMP/rainbows-ensayo"
           cd "$RUNNER_TEMP/rainbows-ensayo"
-          mkdir -p supabase
-          printf '%s\n' 'project_id = "rainbows-ensayo"' > supabase/config.toml
+          mkdir -p supabase/.temp
+          printf %s v2.199.0 > supabase/.temp/gotrue-version
+          printf '%s\n' 'project_id = "rainbows-ensayo"' '[db]' 'major_version = 17' > supabase/config.toml
           # La salida normal de start puede incluir credenciales locales.
           # Mostrar solo errores del arranque, antes de descargar el respaldo.
           if ! supabase start > inicio.log 2>&1; then
@@ -45,6 +46,10 @@ jobs:
             exit 1
           fi
           db=supabase_db_rainbows-ensayo
+          if ! docker exec "$db" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select to_regclass('auth.custom_oauth_providers') is not null" | grep -qx t; then
+            echo "::error::Supabase Auth no creó auth.custom_oauth_providers en la base temporal."
+            exit 1
+          fi
           networks=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$db")
           for network in $networks; do
             docker network disconnect "$network" "$db"
