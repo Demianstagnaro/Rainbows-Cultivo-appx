@@ -107,6 +107,9 @@ jobs:
           matches = re.findall(r"(?m)^psql:/tmp/(roles|schema|data)\.sql:(\d+): (?:ERROR|FATAL):\s*([A-Z0-9]{5}):", log)
           if matches:
               stage, line, code = matches[0]
+              check = re.search('(?m)^psql:/tmp/\\w+\\.sql:\\d+: ERROR:\\s+23514:.*?relation "([\\w$]+)" violates check constraint "([\\w$]+)"', log)
+              if check:
+                  print(f"::error::Tabla {check[1]}, restricción CHECK {check[2]}.")
               missing = re.search('(?m)^psql:/tmp/(?:roles|schema|data)\\.sql:\\d+: (?:ERROR|FATAL):\\s*42P01:\\s+relation "([A-Za-z_][A-Za-z_0-9$]*(?:\\.[A-Za-z_][A-Za-z_0-9$]*)?)" does not exist', log)
               if missing:
                   print(f"::error::Falta la relación {missing[1]} en la base temporal.")
