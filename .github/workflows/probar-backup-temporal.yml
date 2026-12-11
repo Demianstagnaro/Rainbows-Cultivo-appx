@@ -89,10 +89,28 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/rainbows-ensayo"
           db=supabase_db_rainbows-ensayo
-          { cat roles.sql schema.sql; echo 'SET session_replication_role = replica;'; cat data.sql; } |
-            docker exec -i "$db" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction -f - > restauracion.log 2>&1 || {
-              echo "Falló la carga de la copia en PostgreSQL temporal. Se omite el contenido SQL del log para proteger los datos."; exit 1;
-            }
+          for file in roles.sql schema.sql data.sql; do
+            docker cp "$file" "$db:/tmp/$file"
+          done
+          if docker exec "$db" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 -v VERBOSITY=verbose --single-transaction -f /tmp/roles.sql -f /tmp/schema.sql -c 'SET session_replication_role = replica' -f /tmp/data.sql > restauracion.log 2>&1; then
+            echo "Carga SQL completada"
+          else
+            python3 - <<'PYDIAG'
+          import re
+          from pathlib import Path
+          log = Path("restauracion.log").read_text(errors="replace")
+          matches = re.findall(r"(?m)^psql:/tmp/(roles|schema|data)\.sql:(\d+): (?:ERROR|FATAL):\s*([A-Z0-9]{5}):", log)
+          if matches:
+              stage, line, code = matches[0]
+              print(f"::error::PostgreSQL rechazó {stage}.sql en la línea {line}. SQLSTATE {code}.")
+          else:
+              location = re.search(r"(?m)^psql:/tmp/(roles|schema|data)\.sql:(\d+):", log)
+              stage = f"{location[1]}.sql línea {location[2]}" if location else "inicio de psql"
+              category = "comando de psql incompatible" if "invalid command" in log else "sin código SQLSTATE"
+              print(f"::error::Fallo en {stage} ({category}).")
+          PYDIAG
+            exit 1
+          fi
 
       - name: Comparar registros del backup y la base restaurada
         run: |
