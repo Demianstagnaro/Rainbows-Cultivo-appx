@@ -20,15 +20,15 @@ jobs:
     steps:
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.75.0
 
       - name: Preparar Supabase temporal
         run: |
           set -eu
           mkdir -m 700 "$RUNNER_TEMP/rainbows-ensayo"
           cd "$RUNNER_TEMP/rainbows-ensayo"
-          supabase init
-          sed -i 's/^project_id = .*/project_id = "rainbows-ensayo"/' supabase/config.toml
+          mkdir -p supabase
+          printf '%s\n' 'project_id = "rainbows-ensayo"' > supabase/config.toml
           supabase start -x studio,postgres-meta,kong,postgrest,realtime,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor > inicio.log 2>&1 || { echo "Falló el inicio de Supabase local"; exit 1; }
           # Auth y Storage ya crearon sus esquemas. Aislar la base antes de cargar datos.
           db=supabase_db_rainbows-ensayo
