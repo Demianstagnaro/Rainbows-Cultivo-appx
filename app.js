@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.107';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.108';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.107';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.108';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.107';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.108';
 
-const APP_VERSION='3.26.107';
+const APP_VERSION='3.26.108';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -4494,7 +4494,7 @@ function scheduleDayChangeRefresh(){
   state.dayChangeTimer=setTimeout(()=>{state.dayChangeTimer=null;if(state.session)refresh()},(cashView?cashNext:next.getTime())-now.getTime());
 }
 function render(){scheduleDayChangeRefresh();const isPalestina=renderSiteShell();syncAppNavigationHistory();bindMedranoDialogActions();const cb=$('header-config');if(cb&&isPalestina){const ok=currentRole()==='administrador';cb.hidden=!ok;cb.style.display=ok?'inline-flex':'none';cb.onclick=()=>{state.view='settings';state.room=null;state.roomDay=null;state.day=null;render()}}const hb=$('header-help');if(hb)hb.onclick=()=>{
-  helpPath=[];
+  helpPath=[];guideQuery=null;
   if(isPalestina){state.view='help';state.room=null;state.roomDay=null;state.day=null}
   else{
     if(state.medranoView!=='help')medranoHelpReturn=state.medranoView;
@@ -4521,84 +4521,84 @@ document.querySelectorAll('.top-nav button').forEach(b=>{const view=b.dataset.vi
 const helpSections={
   Palestina:{
     'Hoy':{
-      'Tareas por sala':'Elegí una sala y tocá la tarea para ver su detalle. Marcala al terminar. En una enmienda o KNF revisá la etapa, las unidades y cada artículo vinculado antes de confirmar el consumo.',
-      'Resumen y croquis':'Tocá la sala y elegí Resumen para consultar las tareas del día o Croquis para ver las posiciones. Usá las flechas para consultar otra fecha.',
-      'Tareas generales':'Agregá la tarea, elegí fecha y responsables y guardá. Si queda trabajo para otro día, usá la continuación para que aparezca en la fecha correspondiente.',
-      'Historial':'Abrí la fecha que querés revisar. Consultá las tareas realizadas antes de volver a marcar una pendiente.'
+      'Tareas por sala':"El contador muestra cuántas tareas de la sala ya se completaron en la fecha elegida.\nMirá la fecha de arriba y ubicá la sala. Abrí la tarea pendiente.\nElegí quiénes trabajaron. Si aparece el detalle de insumos, compará cada cantidad y unidad con lo usado.\nConfirmá y verificá que la tarea quede realizada y avance el contador.\nSi falta vincular un artículo, revisá su nombre y unidad en Insumos. No registres además una salida manual por el mismo consumo.",
+      'Resumen y croquis':"El resumen sirve para seguir el trabajo del día. El croquis muestra la distribución de la sala.\nEntrá en Salas desde Info cultivo y elegí una flora.\nEn Resumen usá las flechas para cambiar de día y consultar las tareas.\nTocá Croquis para ubicar la cama y la posición que buscás.\nLa fecha del resumen corresponde a las tareas. Para consultar períodos de ocupación usá el historial de la sala.",
+      'Tareas generales':"Los pendientes generales se muestran aparte de las tareas de cada sala y pueden venir de días anteriores.\nEn Hoy revisá Tareas generales pendientes antes de agregar una nueva.\nUsá el botón de agregar y escribí un nombre que permita identificar el trabajo.\nCuando se termine, marcá la tarea y seleccioná a quienes participaron.\nSi todavía queda trabajo, dejala pendiente. Crear otra con el mismo nombre puede hacer que dos personas hagan lo mismo.",
+      'Historial':"El historial reúne los 60 días anteriores a hoy y permite revisar qué quedó registrado.\nAbrí Historial y tocá la fecha que querés consultar.\nBuscá la sala y compará el estado de la tarea con los responsables registrados.\nSi necesitás revisar otra fecha, volvé al listado o buscala en Calendario.\nPara una tarea de hoy usá Hoy. Si encontrás una tarea ya realizada, verificá quién la completó antes de modificarla."
     },
     Calendario:{
-      'Consultar un día':'Cambiá de mes con las flechas y tocá la fecha para ver sus tareas. Volver a hoy te devuelve al mes actual.',
-      'Ciclos y eventos':'C identifica el ciclo y la semana indica el avance en la etapa. En Vege, el ciclo corresponde a la sala de destino. El cartel Trimming identifica la flora de origen. Abrí Sala de trabajo ese día para registrar la tarea. Tocá el día de una poda, corte de esquejes o cosecha para ver la sala.'
+      'Consultar un día':"El calendario permite revisar tanto el trabajo previsto como lo realizado en otras fechas.\nUsá las flechas para ubicar el mes. Verificá también el año.\nTocá el número del día y buscá la sala en el detalle.\nRevisá las tareas y sus estados. Volvé al calendario para comparar otra fecha.\nSi no encontrás una tarea, comprobá que no se haya reprogramado. Usá Volver a hoy antes de registrar el trabajo actual.",
+      'Ciclos y eventos':"La misma fecha puede corresponder a etapas distintas según la sala. Leé siempre el cartel junto al nombre de la sala.\nUbicá la sala y distinguí el número de ciclo de la semana de la etapa.\nEn Vege comprobá a qué flora se destina el ciclo. Abrí el día para ver las tareas de poda, esquejes o cosecha.\nPara Trimming identificá la flora de origen y buscá la tarea en Sala de trabajo.\nUn cartel indica una actividad programada. Para saber si se hizo, revisá el estado de la tarea. Las continuaciones pueden aparecer en varios días."
     },
     'Info cultivo':{
-      'Próximas cosechas':'Buscá la sala y el ciclo para consultar la fecha prevista. El peso se registra en Cosechas.',
-      'Enmiendas':'Elegí la tabla de tu sala y leé la columna de la etapa. En Vege 1 y 2, la enmienda completa corresponde al trasplante y la de mantenimiento se repite cada 7 días desde el ingreso hasta el pase a Flora. Para registrar el consumo abrí la tarea del día, verificá las cantidades y confirmá. Si falta un vínculo, revisá el artículo y la unidad en Insumos.',
-      'Genéticas':'Buscá por nombre o nomenclatura. Consultá la ficha antes de dar de alta una genética para evitar duplicados.',
-      'Croquis':'Elegí sala, pileta o bandeja y maceta. Para repetir una genética usá la opción de completar y revisá las posiciones antes de guardar. Al vaciar la sala comprobá la fecha de cierre del período.',
-      'Madres':'En Croquis abrí Madres y revisá la lista de genéticas. Actualizá la cantidad de ejemplares al incorporar o retirar plantas.',
-      'Salas':'Abrí la sala para consultar sus datos y su ciclo. Revisá las fechas antes de guardar cambios que afecten el calendario.',
-      'Historial de aplicaciones':'Desde Insumos entrá a Historial de aplicaciones. Buscá la fecha y la sala, y cotejá los artículos descontados con la tarea registrada.',
-      'Parámetros':'Elegí sala y fecha. Cargá las mediciones en las unidades indicadas. Para corregir una lectura, buscá el día en el historial y usá la acción de esa medición.',
-      'Insumos':'Buscá el artículo y revisá unidad, saldo y mínimo. Registrá entradas o consumos manuales solo si todavía no figuran en los movimientos. A reponer indica el faltante para el mínimo.'
+      'Próximas cosechas':"Esta pantalla muestra las próximas diez fechas previstas para cada sala de flora.\nEntrá en Info cultivo y abrí Próxima cosecha.\nBuscá primero la sala y después el ciclo. Compará la fecha con el calendario.\nAbrí ese día para consultar las tareas relacionadas.\nUna fecha prevista no confirma que el trabajo se haya realizado. Verificá el estado del día antes de organizar al equipo.",
+      'Enmiendas':"La tabla es una referencia para identificar la tarea que corresponde a cada sala y etapa.\nElegí la tabla de la sala y ubicá la columna de la etapa que figura en Calendario.\nAbrí la tarea del día. Compará los artículos, cantidades y unidades con el registro que querés hacer.\nAl confirmar, revisá Historial de aplicaciones en Insumos para comprobar qué se descontó.\nSi el artículo figura en gramos en un lugar y en litros en otro, no copies el mismo número. Pedí que revisen el vínculo antes de confirmar.",
+      'Genéticas':"La ficha permite identificar una variedad aunque en el croquis aparezca abreviada.\nBuscá primero por nombre y después por nomenclatura.\nAbrí la ficha y compará los datos con la identificación que tenés en la sala.\nSi tenés dos coincidencias, verificá el código exacto antes de elegir una en el croquis.\nUn número o sufijo distinto puede identificar otra variante. Consultá con el encargado si no coincide la etiqueta.",
+      'Croquis':"El croquis refleja qué posición ocupa cada genética y permite repetir una carga en toda una pileta o bandeja.\nElegí sala, pileta o bandeja y tocá la maceta correspondiente.\nSeleccioná la genética. Usá la opción de completar únicamente si todas las posiciones que vas a cargar corresponden a la misma variedad.\nRevisá el resumen por genética y compará las cantidades con la sala.\nVaciar sala se usa cuando se desocupa por completo y cierra el período de ocupación. Para corregir una planta, abrí solo su posición.",
+      'Madres':"Madres se lleva como una lista de genéticas con cantidades, sin posiciones de macetas.\nDentro de Croquis elegí Madres y buscá el nombre o código de la variedad.\nSi ya existe, actualizá la cantidad de ejemplares. Si es nueva, comprobá primero cómo está identificada.\nGuardá y compará la cantidad que figura en la lista con el recuento físico.\nSi había tres ejemplares y agregaste uno, el total debe quedar en cuatro. Evitá crear una segunda fila por una diferencia de escritura.",
+      'Salas':"Cada tarjeta muestra la etapa de la sala y cuánto trabajo se completó en el día.\nEn Info cultivo entrá en Salas y elegí la que querés revisar.\nUsá las flechas para cambiar la fecha. Compará ciclo, etapa y tareas.\nEn las floras podés alternar Resumen y Croquis. Tocá Volver a hoy para regresar a la fecha actual.\nSi el contador parece incorrecto, revisá la fecha y las tareas pendientes de esa sala antes de volver a marcarlas.",
+      'Historial de aplicaciones':"Este registro permite rastrear los artículos descontados al confirmar una aplicación.\nAbrí Insumos y entrá en Historial de aplicaciones.\nBuscá la fecha y la sala. Revisá el detalle de artículos asociados a la tarea.\nCompará las cantidades y las unidades con el consumo que querías registrar.\nSi dudás de si se guardó, buscá la aplicación antes de repetirla. Una segunda salida manual también modificaría el saldo.",
+      'Parámetros':"La pantalla separa los valores de referencia de las mediciones tomadas en la sala.\nElegí la sala y verificá la fecha y la cama cuando corresponda.\nCargá las lecturas respetando la unidad que muestra cada campo. Revisá las comas decimales.\nGuardá y buscá la lectura en el historial del día para confirmar que quedó en la sala correcta.\nSi una lectura parece fuera de escala, compará el dato guardado con el instrumento y revisá la unidad antes de ingresar otra.",
+      'Insumos':"Stock actual indica cuánto queda. El mínimo sirve de referencia para saber qué artículos necesitan reposición.\nBuscá el artículo por nombre o filtrá por categoría y estado.\nVerificá la unidad. Antes de modificar el saldo, consultá las últimas aplicaciones que lo afectaron.\nSi corregís el campo de stock actual, ingresá el total que queda y comprobá el valor de A reponer.\nSi había 8 unidades y recibiste 5, el nuevo saldo es 13. Escribir 5 en un campo de saldo dejaría solo 5."
     },
     Cosechas:{
-      'Registrar una cosecha':'Seleccioná sala y ciclo, completá la fecha y los pesos por genética. Compará el total con el pesaje antes de guardar y verificá los lotes en Stock Palestina.',
-      'Corregir una partida':'Abrí la cosecha y verificá el lote. Si ya hubo salidas, revisá sus movimientos antes de modificar los pesos para conservar la trazabilidad.'
+      'Registrar una cosecha':"La carga asocia los pesos a una sala y un ciclo y genera las existencias correspondientes.\nBuscá el ciclo antes de crear la cosecha. Verificá sala, número y fecha.\nSepará las pesadas por genética y tamaño. Cargá los gramos y compará la suma de las líneas con el total.\nGuardá una vez y revisá la cosecha y sus partidas en Stock Palestina.\nSi la app tarda, buscá el ciclo antes de repetir la carga. Dos registros del mismo trabajo pueden alterar los totales.",
+      'Corregir una partida':"El peso cosechado y la cantidad que queda disponible pueden ser diferentes aunque la carga sea correcta.\nLocalizá la cosecha por sala y ciclo y abrí el detalle por genética y tamaño.\nCompará el peso original con el registro de pesaje. Revisá también las salidas del lote.\nCorregí la cosecha solo si el dato original estaba mal. Después verificá los saldos del ciclo.\nSi se cosecharon 500 g y salieron 200 g, corresponde conservar 500 g cosechados y consultar 300 g disponibles."
     },
     'Stock Palestina':{
-      'Disponible y ciclos':'Desplegá Stock actual disponible para ver partidas con saldo. Entrá por sala y ciclo para consultar también partidas agotadas y el registro por fecha.',
-      'Registrar movimiento':'Elegí entrada o salida, fecha, destino y lotes. Compará el total con lo que se movió y confirmá una vez.',
-      'Transferencias a Medrano':'Seleccioná Medrano como destino de la salida. Revisá En viaje antes de repetir un envío. Si la recepción informa una diferencia, abrí el detalle del lote y elegí la resolución que refleje lo ocurrido.'
+      'Disponible y ciclos':"El listado de disponibles reúne las partidas con saldo positivo. Los ciclos conservan también las agotadas.\nAbrí Stock Palestina y desplegá el disponible para buscar por genética o lote.\nPara rastrear una partida que ya no aparece, entrá en la sala y elegí su ciclo.\nCompará el stock inicial con el actual y revisá las entradas, salidas y ajustes por fecha.\nQue un lote ya no aparezca en disponibles puede significar que llegó a cero. No hace falta volver a cargar la cosecha.",
+      'Registrar movimiento':"Una entrada suma al disponible y una salida lo reduce. El movimiento queda relacionado con la partida original.\nElegí sala, ciclo y tipo de movimiento. Verificá la fecha y el destino u origen.\nSeleccioná las partidas y escribí los gramos de cada una. Usar todo disponible toma el saldo restante.\nRevisá el total de la confirmación y comprobá el saldo en el ciclo después de guardar.\nSi una salida supera el disponible, comprobá las salidas anteriores y el tamaño del lote. No aumentes el peso inicial para poder guardarla.",
+      'Transferencias a Medrano':"Un envío queda en viaje hasta que el equipo de Medrano registra la recepción.\nEn una salida elegí Medrano como destino y comprobá los códigos de lote.\nIngresá los gramos enviados por partida, verificá el total y confirmá una vez.\nBuscá el envío en las transferencias. Si informan una diferencia, abrí el detalle y cotejá ambas cantidades antes de resolverla.\nSi Medrano todavía no ve el ingreso, pedile que busque la recepción pendiente. Repetir la salida descontaría otra vez en Palestina."
     },
     Administración:{
-      'Caja':'Elegí el mes. El cierre anterior se usa como saldo inicial. En Movimientos del mes seleccioná el artículo, el tipo de movimiento y el importe. Usá Nuevo artículo si todavía no existe.',
-      'Asistencias y sueldos':'Elegí mes, empleado y día. Indicá jornada completa o parcial. Para producción cargá unidades y tarifa. Podés combinar ambos conceptos el mismo día.',
-      'Pagos':'Revisá el resumen por empleado y tocá Pagar. El importe sugerido es el pendiente. Para un pago semanal escribí el importe entregado y verificá el saldo restante.'
+      'Caja':"Cada mes empieza con el saldo final del anterior. Los movimientos explican cómo se llega al saldo actual.\nElegí el mes y revisá el saldo inicial. Si no coincide, comprobá primero el cierre del mes anterior.\nEn Movimientos del mes tocá Movimiento. Elegí fecha, artículo, tipo, medio e importe. Usá Nuevo artículo solo si no existe.\nGuardá y verificá el efecto sobre el saldo. Para una carga errónea buscá Editar o Anular en la fila.\nUna corrección en un mes anterior puede afectar meses posteriores. Si el período está cerrado, consultá el historial antes de hacer un ajuste.",
+      'Asistencias y sueldos':"La planilla reúne al equipo por mes. Una persona puede tener asistencia y producción en la misma fecha.\nRevisá Valores por jornada y ubicá el día y el empleado. Elegí Completa, Parcial o Por horas según corresponda.\nPara trabajo por producción usá + Producción. Indicá empleado, fecha, trabajo, unidades y valor unitario.\nVerificá ambos conceptos en el día y el total generado del mes. Para modificar una carga usá Corregir registros.\nSi alguien trabajó media jornada y produjo 12 unidades, registrá la media jornada y agregá la producción aparte. No reemplaces una por otra.",
+      'Pagos':"Falta pagar incluye el saldo anterior, lo generado y los ajustes, menos los pagos ya registrados.\nEn Resumen de pagos buscá al empleado. Tocá Datos para comprobar la información de pago.\nTocá Pagar. El importe sugerido es el pendiente total. Para un pago semanal reemplazalo por lo efectivamente entregado.\nConfirmá y revisá Pagado en el mes y Falta pagar antes de hacer otro pago.\nSi quedan $80.000 y entregás $30.000, el pendiente debe bajar a $50.000. Si no coincide, revisá el mes, los ajustes y los pagos previos."
     },
     Configuración:{
-      'Copias de seguridad':'En Config seleccioná la copia y verificá la fecha. Para guardar otra antes de un cambio importante, tocá Crear backup manual. Esperá la confirmación y comprobá que figure en el listado.',
-      'Empleados compartidos':'Escribí un nombre por línea y tocá Guardar configuración. Para dar acceso a la app usá Crear cuenta.',
-      'Usuarios y permisos':'En Crear cuenta completá los datos y elegí un rol. Revisá Permisos por rol antes de guardar. Para cambiar el acceso de una cuenta existente, buscala en Usuarios.',
-      'Versión y acceso':'Abrí Config para consultar la versión instalada. Si falta una opción, verificá la sede activa y consultá con Administración qué permisos tiene tu usuario.'
+      'Copias de seguridad':"Una copia manual conserva un punto de referencia antes de realizar cambios importantes.\nEn Configuración revisá la fecha y el estado de la copia más reciente.\nTocá Crear backup manual y esperá la respuesta. Identificá la nueva copia por fecha e identificador.\nVerificá que terminó correctamente antes de descargarla o usarla en una prueba de recuperación.\nCrear una copia y comprobar que se puede recuperar son controles distintos. Antes de restaurar verificá el proyecto de destino y el identificador elegido.",
+      'Empleados compartidos':"La lista de empleados permite asignar responsables a las tareas. Las cuentas de acceso se gestionan por separado.\nEn Configuración buscá Empleados compartidos y revisá cómo está escrito cada nombre.\nEscribí un nombre por línea y evitá duplicados por apodos o espacios.\nGuardá la configuración y verificá que la persona aparezca al elegir responsables.\nSi alguien figura en las tareas pero no puede entrar a la app, revisá su cuenta y su estado en Usuarios.",
+      'Usuarios y permisos':"El rol determina las áreas visibles y las operaciones disponibles para cada cuenta.\nEn Usuarios comprobá si ya existe una cuenta para ese correo.\nPara un alta usá Crear cuenta. Completá los campos y revisá Permisos por rol antes de elegir el acceso.\nGuardá y verificá el rol y el estado activo de la cuenta en el listado.\nSi falta una sección, revisá primero la sede y el rol. Evitá dar acceso de administrador solo para resolver una duda de navegación.",
+      'Versión y acceso':"La versión permite comprobar si el equipo está usando la misma actualización.\nAbrí Configuración y anotá el número completo de versión.\nComparalo con el de otro dispositivo actualizado. Si difieren, guardá el trabajo pendiente y volvé a abrir la app con conexión.\nSi sigue distinto, registrá versión, dispositivo y pantalla donde aparece el problema.\nSi las versiones coinciden pero los botones cambian, compará los roles de ambas cuentas y la sede elegida."
     }
   },
   Medrano:{
     Medrano:{
-      'Panel general':'Abrí Medrano para consultar los indicadores. Revisá el período antes de comparar valores y entrá al módulo correspondiente para ver el detalle.'
+      'Panel general':"El tablero resume las dispensas del período y permite pasar de una categoría al detalle de cada producto.\nSeleccioná el período. Para revisar un mes concreto elegí el mes y comprobá el año.\nCompará los asociados distintos con las dispensas. Una misma persona puede tener varias entregas.\nBuscá el producto en el detalle y verificá las unidades antes de comparar cantidades.\nSi el tablero no coincide con Caja, revisá cuándo se cobró y cuándo se entregó cada comanda. Pueden ser días distintos."
     },
     Hoy:{
-      'Pendientes':'Elegí el sector y abrí la tarjeta del trabajo pendiente. Revisá el estado en su módulo antes de registrar una acción.'
+      'Pendientes':"Hoy reúne el trabajo abierto de varios sectores. Cada tarjeta cuenta un tipo de pendiente.\nEmpezá por las comandas pendientes de cobro y los productos en preparación.\nAbrí la tarjeta para consultar el detalle en su módulo. Revisá también los envíos en viaje.\nDespués de registrar la operación, volvé a Hoy y verificá qué queda por resolver.\nUna comanda puede estar pagada y seguir en preparación. Para estar lista para entregar necesita también stock y preparación completos."
     },
     Administración:{
-      Comandas:'Elegí paciente y fecha. Agregá una línea por producto, elegí el lote y completá la cantidad. Revisá disponibilidad y total de tokens. Guardá y verificá el estado de pago antes de cobrar.',
-      'Aceites a pedido':'En Comandas elegí Aceites y Preparar a pedido. Completá perfil, ratio, presentación, concentración y portador. En % de Rosin indicá 100 para Rosin, 0 para BHO o el porcentaje de Rosin de la mezcla. El resto corresponde a BHO.',
-      'Agregar productos':'En Lista de precios tocá + Agregar producto. Seleccioná categoría y unidad y completá el nombre y el valor. Para registrar existencias entrá luego en Stock Medrano.',
-      'Historial y eliminadas':'En Comandas abrí el historial y elegí la fecha. Para consultar una anulación entrá en eliminadas y revisá su motivo antes de crear otra comanda.',
-      Pacientes:'Buscá al paciente antes de crear una ficha. Revisá sus datos, vencimiento y saldo. Para consultar cobros y entregas entrá en su historial.',
-      'Caja y tokens':'Para acreditar tokens elegí el paciente, la cantidad y el medio de pago. Verificá el saldo y el movimiento antes de repetir. Para otro ingreso o egreso indicá concepto, medio e importe.',
-      'Cobrar una comanda':'Buscá la comanda pendiente, revisá el total y elegí el medio de pago. Si figura pagada, verificá el cobro en Caja antes de intentar otra operación. La entrega se registra en Dispensario.',
-      'Arqueo e historial':'Contá el efectivo y comparalo con el saldo esperado antes de cerrar. El efectivo se acumula y la caja digital empieza cada día en cero. Buscá cierres anteriores por fecha.',
-      'Lista de precios':'Buscá Rosin o Resina BHO y guardá los tokens por gramo en cada fila. Para un aceite verificá el lote y el porcentaje de cada resina. Si falta el origen, Administración puede completarlo con los datos del lote. Revisá las comandas pendientes cuando cambies precios.'
+      Comandas:"Una comanda agrupa los productos de un paciente. Guardar, cobrar y entregar son momentos distintos.\nBuscá al paciente y comprobá sus datos. Elegí la fecha y agregá una línea por producto.\nEn cada línea elegí categoría, producto y lote. Verificá la unidad, el disponible y los tokens del pedido completo.\nGuardá y buscá la comanda en pendientes. Revisá el detalle antes de cobrarla.\nSi no aparece un producto, comprobá que tenga saldo libre, precio y la categoría correcta. Si se cortó la conexión, buscá primero la comanda por paciente.",
+      'Aceites a pedido':"Esta opción permite pedir una presentación que todavía debe preparar Laboratorio.\nEn la línea de la comanda elegí Aceites y Preparar a pedido.\nCompletá perfil, proporción, concentración, presentación, portador y cantidad de unidades. Cotejá el origen indicado en el pedido.\nRevisá los tokens antes de guardar y comprobá que el pedido figure en Laboratorio.\nEl porcentaje de Rosin identifica el origen para el precio. Si los valores por gramo difieren y falta ese dato, revisá el pedido antes de cotizar.",
+      'Agregar productos':"La ficha comercial define cómo se identifica y cobra el producto. Las existencias se registran por separado.\nBuscá el nombre en Lista de precios y revisá la categoría y unidad de las coincidencias.\nPara un alta manual tocá Agregar producto. Completá nombre, categoría, unidad y tokens por unidad.\nSi viene de una producción terminada, buscá primero la ficha automática. Revisá el lote en Stock Medrano.\nUn producto puede figurar en precios sin tener existencias. Evitá crear otra ficha para corregir la falta de stock.",
+      'Historial y eliminadas':"El historial permite reconstruir una comanda anterior y consultar por qué se eliminó.\nEn Comandas abrí el historial y seleccioná el día correspondiente.\nBuscá al paciente y compará los productos, el total y el estado con el comprobante.\nSi no aparece, abrí Eliminadas y revisá el motivo registrado.\nAntes de volver a cargar una comanda que parecía perdida, comprobá también los pendientes y la fecha elegida.",
+      Pacientes:"La ficha reúne la identificación del paciente y permite consultar sus operaciones anteriores.\nBuscá por apellido o identificador. Si hay nombres parecidos, cotejá el número de socio y el documento.\nAntes de crear una ficha, descartá que ya exista. Verificá los datos y las fechas de vencimiento.\nAbrí el historial del paciente para revisar los cobros y las entregas que le corresponden.\nUn registro duplicado puede dividir el historial entre dos fichas. Si ya existe más de una, consultá con Administración antes de acreditar tokens.",
+      'Caja y tokens':"El efectivo se acumula entre días. La caja digital muestra lo ingresado durante el día y arranca en cero al día siguiente.\nPara cargar saldo a un paciente elegí Acreditar Tokens y verificá la ficha.\nIndicá tokens y medio de pago. Para una operación de caja independiente usá Movimiento e indicá concepto e importe.\nRevisá el movimiento de caja y, si hubo acreditación, el saldo del paciente.\nSi ya cobraste una comanda desde su botón de cobro, comprobá el registro antes de agregar un ingreso manual. Podrías duplicarlo.",
+      'Cobrar una comanda':"El cobro tiene en cuenta los tokens que ya tiene el paciente. El importe a recibir puede ser menor que el total del pedido.\nAbrí la comanda pendiente y verificá paciente, productos, total y saldo a favor.\nRevisá el faltante y seleccioná el medio de pago si corresponde. Confirmá solo después de comprobar el importe recibido.\nBuscá el estado Pagada y verificá el movimiento. La entrega se registra aparte en Dispensario.\nSi la comanda suma 10 tokens y el paciente tiene 4, quedan 6 por cubrir. Si la app avisa que cambió el saldo, volvé a revisar antes de cobrar.",
+      'Arqueo e historial':"El arqueo compara el efectivo contado con el saldo que calcula la caja. El ingreso digital se revisa por día.\nEn Caja verificá el día, el saldo acumulado y los movimientos de efectivo.\nContá el efectivo y abrí Arqueo y cierre. Compará lo contado con lo esperado y revisá las diferencias antes de confirmar.\nBuscá el cierre en Historial y verificá la fecha y los importes registrados.\nSi hay una diferencia, comprobá primero los medios de pago y los ingresos duplicados. Una operación digital registrada como efectivo altera el conteo.",
+      'Lista de precios':"Los precios se expresan en tokens por unidad. Los aceites finales con origen identificado usan el valor por gramo de cada resina.\nBuscá la ficha y revisá si se cobra por gramo, mililitro o unidad. Usá Sin precio para localizar pendientes.\nEn las filas editables ingresá los tokens y guardá. Rosin y Resina BHO tienen valores independientes. En aceites revisá el origen del lote.\nEn fichas compatibles usá Compartir precio para seguir otra tarifa. Cambiar vínculo y Precio independiente conserva el último valor al separar las fichas.\nAl cambiar una tarifa revisá las comandas pendientes sin pagar. Las ya pagadas conservan el importe cobrado."
     },
     Dispensario:{
-      'Entregar una comanda':'Buscá al paciente y verificá productos, cantidades, pago y preparación. Marcá Dispensada cuando entregues. Comprobá la salida en el historial de stock.',
-      'Historial':'Elegí la fecha y revisá la comanda, sus productos y su estado antes de volver a registrar una entrega.'
+      'Entregar una comanda':"La dispensa confirma la entrega física y descuenta las cantidades de los lotes correspondientes.\nBuscá al paciente y abrí el detalle de la comanda. Compará productos, tamaños, lotes y cantidades con lo que vas a entregar.\nVerificá que esté pagada y que todos los artículos de laboratorio estén listos y vinculados a stock.\nAl entregar, marcá Dispensada y comprobá la salida en Movimientos.\nSi falta un solo artículo, revisá la preparación de esa línea. Evitá descontar el producto con un ajuste mientras la comanda siga pendiente.",
+      'Historial':"El historial de Dispensario permite comprobar una entrega anterior sin volver a procesar el pedido.\nAbrí Historial y buscá la fecha de entrega.\nIdentificá al paciente y compará la comanda, sus artículos y las cantidades.\nPara investigar una diferencia, cotejá el lote entregado con el historial de movimientos de stock.\nSi solo encontrás el cobro, buscá también en las comandas pendientes. El pago puede haberse registrado antes de la entrega."
     },
     Laboratorio:{
-      'Nueva producción':'Elegí el tipo de trabajo. Cargá los datos de presentación, perfil y lote que pide el formulario. En los aceites, revisá el origen de cada material. La app lo usa para calcular el precio por lote.',
-      'Otros preparados y precios':'En + Producción elegí Otro preparado. Escribí o elegí la categoría, cargá los insumos y la cantidad prevista. Al finalizar, revisá la ficha sugerida. Las fórmulas nuevas tienen precio independiente. En Administración → Lista de precios podés vincularlas a otra ficha compatible. Para separarlas, elegí Cambiar vínculo y Precio independiente. Consultá los ingredientes en Stock → Laboratorio → Trazabilidad.',
-      'Trabajos y materiales':'Abrí la tarea o creá un trabajo. Elegí los lotes que corresponden y revisá las unidades y la disponibilidad. Al iniciar, los materiales quedan reservados.',
-      'Pedidos del dispensario':'Abrí la preparación desde la comanda y verificá la composición solicitada. Vinculá el trabajo al pedido para que el resultado quede asociado a esa línea.',
-      'Finalización e historial':'Al finalizar ingresá el resultado real y verificá los consumos y el nuevo lote en Stock. Si un trabajo quedó pendiente consultá su estado antes de repetirlo.'
+      'Nueva producción':"Producción registra un trabajo que consume materiales y genera existencias. Para entregar un producto disponible usá el lote existente.\nEn Laboratorio tocá + Producción y elegí el tipo de trabajo. Para un pedido ya registrado abrilo desde su comanda.\nElegí los lotes y revisá las unidades de cada renglón. Controlá el resultado previsto antes de guardar.\nBuscá el trabajo en pendientes. Al iniciar se reservan los materiales. Al finalizar se registra el resultado real.\nLos aceites base quedan como material intermedio. Para buscar un producto disponible para entrega, revisá el lote de producto final.",
+      'Otros preparados y precios':"Otro preparado permite registrar una categoría nueva y conservar la relación entre cada fórmula y sus lotes.\nEn + Producción elegí Otro preparado. Escribí o elegí la categoría y completá nombre, unidad y cantidad prevista.\nCargá cada lote una sola vez. Al finalizar revisá si la fórmula ya tiene ficha. Si es nueva podés indicar un nombre comercial.\nBuscá el lote en Stock → Laboratorio → Cremas y otros preparados. Filtrá por categoría y abrí Trazabilidad.\nRepetir la fórmula crea un lote bajo la misma ficha. Cambiar un ingrediente puede generar otra con precio pendiente. Verificá la tarifa antes de usarla en una comanda.",
+      'Trabajos y materiales':"Un trabajo pendiente se puede revisar antes de iniciarlo. Cuando está en proceso, sus materiales quedan reservados.\nAbrí el detalle del trabajo y desplegá las materias primas. Cotejá el lote de cada renglón.\nCompará la cantidad requerida con el disponible libre de reservas. Si hace falta corregir, hacelo antes de iniciar.\nTocá Iniciar y comprobá el nuevo estado. Al terminar, ingresá el rendimiento real una sola vez.\nSi el stock físico parece suficiente pero el disponible es menor, consultá otros trabajos y comandas pendientes que usan el mismo lote.",
+      'Pedidos del dispensario':"La preparación debe quedar vinculada al renglón del pedido para que Dispensario pueda reconocer el resultado.\nBuscá la comanda pendiente en Laboratorio y cotejá el paciente y la presentación de cada línea.\nSi ya hay producto reservado, verificá el lote. Si requiere elaboración, abrí la preparación desde esa línea.\nAl terminar revisá el estado de cada producto de la comanda y comprobá qué queda pendiente.\nCrear un trabajo suelto puede dejar existencias sin asociar al pedido. Si el lote existe pero la línea sigue pendiente, revisá la vinculación antes de repetir la producción.",
+      'Finalización e historial':"El cierre descuenta los materiales y registra lo obtenido. El rendimiento real puede diferir de la cantidad prevista.\nAbrí el trabajo en proceso y compará el detalle con el registro del equipo.\nTocá Finalizar e ingresá la cantidad real en la unidad indicada. Si el formulario pide aclarar una diferencia, verificá los datos antes de seguir.\nBuscá el trabajo entre los finalizados de hoy o en Historial para días anteriores. Cotejá el lote obtenido y su trazabilidad.\nSi la pantalla tarda en actualizarse, revisá el historial y los movimientos antes de repetir la operación. Un trabajo cerrado no se vuelve a iniciar."
     },
     'Stock Medrano':{
-      'Dispensario y mostrador':'Entrá en Dispensario y elegí Flores o Mostrador. Buscá la partida por lote o nombre y revisá la unidad antes de corregir un saldo.',
-      'Recepciones desde Palestina':'Abrí Recepciones pendientes y cotejá cada lote con lo recibido. Cargá el peso real y confirmá. Revisá las diferencias con Palestina antes de volver a ingresar la mercadería.',
-      'Traslados internos':'Desde el dispensario seleccioná lote y cantidad para Laboratorio. En destino revisá los traslados en viaje y confirmá la recepción una sola vez.',
-      'Laboratorio':'Elegí la categoría de insumos, flores, resinas, aceites, cremas o cápsulas. Abrí la ficha para revisar lote y unidad. Para enviar al dispensario seleccioná el producto y la cantidad y verificá ambos saldos.',
-      'Mínimos y reposición':'Buscá el artículo en su sector. Compará lo disponible con el mínimo y revisá los movimientos antes de registrar una reposición.',
-      'Control físico':'Filtrá por sector y tocá un encabezado para ordenar. Cargá lo contado en la unidad indicada. Revisá las diferencias antes de confirmar y consultá el control guardado en el historial.',
-      'Movimientos':'Buscá el lote en el historial. Compará el saldo anterior, el cambio y el saldo nuevo con la comanda, traslado o producción correspondiente.'
+      'Dispensario y mostrador':"El saldo físico incluye lo reservado. El disponible indica cuánto queda libre para otras operaciones.\nEn Stock Medrano abrí Dispensario y elegí Flores o Mostrador.\nBuscá por nombre o lote. Comprobá tamaño, unidad y cantidades física, reservada y disponible.\nSi hay una diferencia, revisá los movimientos y las comandas pendientes del mismo artículo.\nSi hay 12 unidades físicas y 5 reservadas, quedan 7 libres. Para un conteo físico incluí las 5 que todavía están en el lugar.",
+      'Recepciones desde Palestina':"Una transferencia en viaje todavía requiere que Medrano confirme lo que recibió.\nBuscá el envío en Recepciones pendientes y cotejá el código de cada lote con el material recibido.\nIngresá la cantidad real de cada partida. Revisá cualquier diferencia con lo enviado antes de confirmar.\nComprobá el ingreso en el stock de destino y comunicá las diferencias a Palestina para su revisión.\nSi el envío ya no figura en pendientes, revisá los movimientos antes de agregar stock a mano. Podría estar recibido.",
+      'Traslados internos':"El envío y la recepción son dos pasos del mismo traslado entre Dispensario y Laboratorio.\nEn Dispensario ubicá el lote de flores y revisá los gramos disponibles.\nRegistrá el envío a Laboratorio. En destino abrí las recepciones pendientes y comprobá el código y el peso real.\nConfirmá la recepción y compará los movimientos de ambos sectores.\nSi ya salió de origen y todavía no aparece disponible en destino, buscá el traslado en viaje antes de repetirlo.",
+      'Laboratorio':"El inventario separa materiales, productos intermedios y productos terminados. Cada lote conserva su propio saldo.\nAbrí Stock Medrano → Laboratorio y elegí la categoría. Para otros preparados entrá en Cremas y otros preparados.\nBuscá el producto por nombre o lote. Compará la unidad y el disponible con el trabajo o pedido.\nEn los productos elaborados tocá Trazabilidad para consultar el trabajo, la fecha y los insumos registrados.\nEn registros anteriores puede aparecer el lote actual del insumo. Si falta una producción vinculada, consultá los movimientos antes de sacar conclusiones.",
+      'Mínimos y reposición':"Las alertas de stock permiten identificar artículos que requieren revisión antes de reponer.\nEn Hoy de Medrano localizá las alertas de stock y verificá el sector.\nRevisá los mínimos configurados y comprobá que cada valor esté en la unidad del producto.\nCompará el saldo con las reservas y los traslados pendientes antes de decidir la reposición.\nSi no aparecen alertas, comprobá que haya mínimos configurados. Un artículo sin mínimo puede necesitar revisión igualmente.",
+      'Control físico':"El control compara el recuento real con el saldo registrado y permite consultar las diferencias por sector.\nAbrí Control físico y filtrá por sector. Tocá el encabezado de una columna para ordenar la lista.\nIdentificá cada lote y cargá lo contado en la unidad indicada. Incluí las reservas que todavía están físicamente presentes.\nRevisá las diferencias y el motivo antes de confirmar. Consultá el control guardado en el historial.\nSi hubo movimientos durante el conteo, actualizá los datos y volvé a contar los artículos afectados. No uses cero para una fila que todavía no revisaste.",
+      'Movimientos':"El historial explica por qué cambió un saldo y permite distinguir una dispensa, un consumo, un traslado o un ajuste.\nAbrí el historial del sector y buscá el producto, lote y fecha que querés investigar.\nCompará el saldo anterior, la cantidad del movimiento y el saldo final. Verificá la unidad.\nBuscá la operación asociada y cotejá su hora y responsable con lo que se hizo.\nSi dos líneas parecen iguales, compará sus lotes y el origen del movimiento. Un traslado puede producir registros en dos sectores."
     }
   }
 };
@@ -4620,13 +4620,11 @@ function guidesForCurrentRole(){
         Pacientes:admin.Pacientes,
         'Caja y tokens':admin['Caja y tokens'],
         'Cobrar una comanda':admin['Cobrar una comanda'],
-        'Historial de caja':'En Caja tocá Historial y elegí la fecha para consultar los movimientos y los cierres registrados.',
-        'Lista de precios':'Buscá el producto y revisá los tokens por unidad. En aceites verificá el lote y el origen. Si falta un valor, avisá a un administrador.'
+        'Historial de caja':"El historial permite revisar ingresos, egresos y cierres de fechas anteriores.\nEn Caja tocá Historial y elegí el día que querés consultar.\nCompará los movimientos en efectivo con los digitales. Revisá también los movimientos de tokens.\nBuscá el importe y la hora de la operación que querés comprobar.\nEl efectivo se acumula. Para controlar los ingresos digitales de ayer, abrí esa fecha en lugar de tomar el saldo de hoy.",
+        'Lista de precios':"Los tokens se muestran por unidad de venta. Revisá la presentación antes de informar un valor.\nBuscá el producto en Administración → Lista de precios.\nCompará la unidad y la presentación. Para aceites revisá también el lote y el origen indicado.\nSi aparece Sin precio, avisá a un administrador e indicá el nombre y el lote exactos.\nDos envases del mismo tamaño pueden tener distinta tarifa. Usá el valor de la fila que corresponde a la presentación solicitada."
       },
       Dispensario:m.Dispensario,
-      Laboratorio:{...m.Laboratorio,
-        'Otros preparados y precios':'En + Producción elegí Otro preparado. Elegí o escribí la categoría, cargá los insumos y la cantidad prevista. Al finalizar revisá la ficha sugerida. Si falta el precio, avisá a un administrador. Para consultar los ingredientes, entrá en Stock → Laboratorio → Trazabilidad.'
-      },
+      Laboratorio:m.Laboratorio,
       'Stock Medrano':{
         'Dispensario y mostrador':stock['Dispensario y mostrador'],
         'Recepciones desde Palestina':stock['Recepciones desde Palestina'],
@@ -4643,13 +4641,6 @@ function guidesForCurrentRole(){
   if(canManagePalestina()){
     if(canViewStock())sections['Stock Palestina']=p['Stock Palestina'];
     sections.Administración=p.Administración;
-  }else{
-    Object.assign(sections['Info cultivo'],{
-      'Próximas cosechas':'Buscá la sala y el ciclo para consultar la fecha prevista en el calendario.',
-      'Genéticas':'Buscá por nombre o nomenclatura y abrí la ficha para consultar sus características.',
-      'Salas':'Abrí la sala para consultar su ciclo y las tareas del día. Usá las flechas para cambiar la fecha.',
-      'Parámetros':'Elegí sala y fecha. Cargá las mediciones en las unidades indicadas y consultá el historial para verificar la lectura.'
-    });
   }
   return {Palestina:sections};
 }
@@ -4660,7 +4651,30 @@ function validGuidePath(guides,path){
   if(![2,3].includes(path.length)||!Object.hasOwn(guides,site)||!Object.hasOwn(guides[site],section))return false;
   return path.length===2||Object.hasOwn(guides[site][section],topic);
 }
+let guideQuery=null;
+function guideArticle(site,area,title,text){
+  const [intro,first,second,third,note]=text.split('\n');
+  return `<article class="panel guide-article"><small>${escapeHtml(site)} · ${escapeHtml(area)}</small>
+    <h2>${escapeHtml(title)}</h2><p>${escapeHtml(intro)}</p>
+    <h3>Paso a paso</h3><ol>${[first,second,third].map(step=>'<li>'+escapeHtml(step)+'</li>').join('')}</ol>
+    <aside><strong>Para tener en cuenta</strong><p>${escapeHtml(note)}</p></aside></article>`;
+}
+function searchGuides(guides,query){
+  const normalize=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const terms=normalize(query).trim().split(/\s+/);
+  const matches=[];
+  for(const [site,areas] of Object.entries(guides)){
+    for(const [area,pages] of Object.entries(areas)){
+      for(const [title,content] of Object.entries(pages)){
+        const path=[site,area,title],heading=normalize(path.join(' ')),body=normalize(content);
+        if(terms.every(word=>heading.includes(word)||body.includes(word)))matches.push({path,score:terms.filter(word=>heading.includes(word)).length});
+      }
+    }
+  }
+  return matches.sort((a,b)=>b.score-a.score).map(x=>x.path);
+}
 function renderHelp(){
+  if(guideQuery&&guideQuery.role!==currentRole())guideQuery=null;
   const guides=guidesForCurrentRole();
   if(!validGuidePath(guides,helpPath))helpPath=[];
   if(!Object.keys(guides).length){
@@ -4682,14 +4696,33 @@ function renderHelp(){
     $('screen-title').textContent='Ayuda';
     const sections=guides[site];
     const pages=sections?.[section];
-    const choices=pages?Object.keys(pages):[];
-    const button=label=>'<button type="button" class="medrano-stock-card" data-guide="'+escapeHtml(label)+'"><strong>'+escapeHtml(label)+'</strong></button>';
-    const group=(name,labels)=>'<section class="panel"><h2>'+escapeHtml(name)+'</h2><div class="medrano-stock-grid">'+labels.map(button).join('')+'</div></section>';
     const sites=(medrano?['Medrano','Palestina']:['Palestina','Medrano']).filter(name=>guides[name]);
-    const content=topic?'<section class="panel help-card"><h2>'+escapeHtml(topic)+'</h2><p>'+escapeHtml(pages[topic])+'</p></section>':
-      section?group(site+' · '+section,choices):
-      (guides.Palestina?button('Comando por voz'):'')+sites.map(name=>group(name,Object.keys(guides[name]))).join('');
-    app.innerHTML='<button class="secondary" id="guide-back">← '+(topic?escapeHtml(section):section?'Ayuda':'Volver')+'</button>'+content;
+    const button=(label,hint='')=>`<button type="button" class="medrano-stock-card guide-link" data-guide="${escapeHtml(label)}"><strong>${escapeHtml(label)}</strong><span>${escapeHtml(hint)}</span></button>`;
+    const group=(name,entries)=>`<section class="panel guide-section"><h2>${escapeHtml(name)}</h2><div class="medrano-stock-grid">${entries.map(([label,hint])=>button(label,hint)).join('')}</div></section>`;
+    const home=sites.map(name=>group(name,Object.entries(guides[name]).map(([label,topics])=>[label,Object.keys(topics).slice(0,3).map(t=>t.replace('Recepciones desde Palestina','Recepciones').replace('Transferencias a Medrano','Transferencias')).join(' · ')+(Object.keys(topics).length>3?'…':'') ]))).join('');
+    const search='<section class="panel guide-search"><label for="guide-query">¿Qué querés hacer?</label><input class="text-input" type="search" id="guide-query" placeholder="Buscá por tema o palabra clave" autocomplete="off"><div id="guide-results" aria-live="polite"></div></section>';
+    const content=topic?guideArticle(site,section,topic,pages[topic]):
+      section?group(site+' · '+section,Object.entries(pages).map(([title,text])=>[title,text.split('\n')[0]])):
+      search+'<div id="guide-index">'+(guides.Palestina?button('Comando por voz','Ver ejemplos y configurar el micrófono y la lectura de respuestas.'):'')+home+'</div>';
+    app.innerHTML='<button class="secondary" id="guide-back">← '+(topic&&guideQuery?'Resultados':topic?escapeHtml(section):section?'Ayuda':'Volver')+'</button>'+content;
+    const input=$('guide-query');
+    if(input&&!section){
+      const update=()=>{
+        const results=$('guide-results'),index=$('guide-index');
+        if(!results||!index)return;
+        const q=input.value.trim();
+        index.hidden=Boolean(q);
+        const matches=q?searchGuides(guides,q):[];
+        results.innerHTML=matches.map(([name,area,title],i)=>`<button type="button" class="guide-result" data-result="${i}"><small>${escapeHtml(name)} · ${escapeHtml(area)}</small><strong>${escapeHtml(title)}</strong></button>`).join('')||(q?'<p>No encontramos ese tema. Probá con menos palabras.</p>':'');
+        results.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>{
+          guideQuery={role:currentRole(),value:q};
+          helpPath=matches[Number(b.dataset.result)];
+          renderHelp();window.scrollTo(0,0);
+        });
+      };
+      if(guideQuery?.role===currentRole()){input.value=guideQuery.value;update()}
+      input.oninput=()=>{guideQuery=null;update()};
+    }
     app.querySelectorAll('[data-guide]').forEach(b=>b.onclick=()=>{
       const label=b.dataset.guide;
       if(section)helpPath.push(label);
@@ -4700,7 +4733,7 @@ function renderHelp(){
     });
   }
   $('guide-back').onclick=()=>{
-    if(helpPath.length===2)helpPath=[];
+    if(helpPath.length===2||topic&&guideQuery)helpPath=[];
     else if(helpPath.length)helpPath.pop();
     else return back();
     renderHelp();

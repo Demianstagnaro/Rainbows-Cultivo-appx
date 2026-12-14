@@ -1238,3 +1238,23 @@ main:has(.parameter-matrix){max-width:1500px}
 #other-fields button,[data-link-rate]{margin-top:6px}
 [data-family-filter]{max-width:100%;min-width:0}
 @media(min-width:761px){[data-family-filter]{max-width:260px}}
+
+/* Ayuda por tema */
+.guide-search,.guide-section,.guide-article{margin:14px auto;padding:clamp(16px,3vw,26px)}
+.guide-search label{display:block;font-size:1.2rem;font-weight:750;margin-bottom:12px}
+.guide-search input{width:100%;font-size:16px}
+.guide-result{display:grid;text-align:left;width:100%;padding:14px 4px;gap:4px;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--text)}
+.guide-result small,.guide-article small{color:var(--accent2);font-weight:650}
+.guide-result:hover,.guide-result:focus-visible{background:var(--card2)}
+.guide-link{width:100%;text-align:left;align-self:stretch;overflow-wrap:anywhere}
+.guide-link span{display:block;line-height:1.5;color:var(--muted);font-size:.88rem;font-weight:400}
+.guide-section .medrano-stock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.guide-article{max-width:760px;line-height:1.6;overflow-wrap:anywhere}
+.guide-article h2{margin:6px 0;line-height:1.22}
+.guide-article h3{font-size:1rem;margin:22px 0 4px}
+.guide-article ol{counter-reset:step;list-style:none;padding:0;margin:0 0 18px}
+.guide-article li{position:relative;padding:14px 0 14px 42px;border-bottom:1px solid var(--line)}
+.guide-article li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:13px;width:28px;height:28px;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line);border-radius:50%;color:var(--accent2);font-weight:700}
+.guide-article aside{border-left:3px solid var(--accent);border-radius:6px;padding:14px;background:rgba(249,115,22,.07)}
+.guide-article aside strong{color:var(--accent2)}
+.guide-article aside p{margin:5px 0 0}
