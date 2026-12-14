@@ -145,7 +145,11 @@ test('Veges repite enmiendas a los 10, 20 y 30 días y mantiene la completa en e
 test('Veges corta enmiendas al pasar a Flora aunque coincida con el día 40 y reinicia con otro ingreso',()=>{
  const entry=calendar.parse('2026-12-18');assert.equal(calendar.cloneTransfer(entry),true);
  for(const name of ['Vege 1','Vege 2']){
-  for(const days of [10,20,30])assert(calendar.routine(calendar.add(entry,days)).some(t=>t.room===name&&t.task==='Enmienda'));
+  for(let days=0;days<40;days++){
+   const tasks=calendar.routine(calendar.add(entry,days)).filter(t=>t.room===name&&t.task==='Enmienda');
+   assert.equal(tasks.length,[7,14,21,28,35].includes(days)?1:0,name+' día '+days);
+   if(tasks.length)assert.match(tasks[0].detail,/Cada 7 días/);
+  }
   const exit=calendar.add(entry,40);assert.equal(calendar.ymd(exit),'2027-01-27');assert.equal(calendar.vegesOccupied(exit),false);
   assert.equal(calendar.routine(exit).some(t=>t.room===name&&t.task==='Enmienda'),false);
   assert.equal(calendar.routine(calendar.add(entry,1)).some(t=>t.room===name&&t.task==='Enmienda'),false);

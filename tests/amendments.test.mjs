@@ -22,7 +22,7 @@ test('cada fila de enmiendas coincide con las columnas de su sala',()=>{
 });
 
 test('Veges y Madres conservan las dosis nuevas de la planilla',()=>{
-  assert.deepEqual(amendments.Veges.headers,['Producto','Trasplante','Cada 10 días']);
+  assert.deepEqual(amendments.Veges.headers,['Producto','Trasplante','Cada 7 días']);
   assert.deepEqual(amendments.Madres.headers,['Producto','Enmienda 1','Enmienda 2','Enmienda 3']);
   for(const section of [amendments.Veges,amendments.Madres]){
     const expected=row=>section===amendments.Veges?row.slice(0,3):row;
