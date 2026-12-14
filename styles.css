@@ -1227,3 +1227,14 @@ main:has(.parameter-matrix){max-width:1500px}
 @media(max-width:700px){.calendar-event{font-size:.56rem;padding:1px 2px}.calendar .calendar-room-state+.calendar-room-state{margin-top:2px}}
 
 .calendar-event.trimming{color:#ddd6fe;background:#352555;border-color:#8264bc;overflow-wrap:anywhere}
+
+/* Laboratorio · fichas de productos */
+#formula-info{width:min(94vw,540px);max-height:88dvh;overflow:auto;overflow-wrap:anywhere}
+#formula-content section{padding:.75rem 0;border-top:1px solid rgba(148,163,184,.3)}
+#formula-content li{margin-bottom:.55rem}
+#formula-info .text-input,#other-fields .text-input,#formula-finish .text-input{width:100%;min-width:0}
+#other-fields,#formula-finish{padding:12px 0}
+#other-fields .field-label,#formula-finish .field-label{display:block;margin-bottom:10px}
+#other-fields button,[data-link-rate]{margin-top:6px}
+[data-family-filter]{max-width:100%;min-width:0}
+@media(min-width:761px){[data-family-filter]{max-width:260px}}

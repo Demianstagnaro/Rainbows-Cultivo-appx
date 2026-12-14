@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.105';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.106';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.105';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.106';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.105';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.106';
 
-const APP_VERSION='3.26.105';
+const APP_VERSION='3.26.106';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -1681,7 +1681,7 @@ function openLabItemDialog(item=null){
   const category=item?.categoria||state.medranoView.replace('stock-laboratorio-','');
   if(category==='flores'||!canManageMedrano()||!state.medranoStockReady)return;
   const resin=category==='resina',cream=category==='cremas',cannabinoidProduct=resin||cream;
-  const catalogProducts=state.medranoProductCatalog.filter(product=>product.categoria===category&&(product.activo!==false||String(product.id)===String(item?.catalogo_producto_id||'')));
+  const catalogProducts=state.medranoProductCatalog.filter(product=>product.categoria===category&&(!product.formula_v106||product.id===item?.catalogo_producto_id)&&(product.activo!==false||String(product.id)===String(item?.catalogo_producto_id||'')));
   $('lab-item-title').textContent=item?'Editar producto':'Agregar producto';
   $('lab-item-catalog-field').hidden=category==='insumos'||resin||Boolean(item?.es_aceite_base);
   $('lab-item-name-field').hidden=category!=='insumos';
@@ -1781,6 +1781,76 @@ function labStockItemLabel(item){
     ?`${formatMeasurementText(item.nombre)} · ${Number(item.capacidad_envase).toLocaleString('es-AR',{maximumFractionDigits:2})} ${item.unidad_capacidad}`
     :formatMeasurementText(item?.nombre||'');
 }
+function formulaDialog(title,markup,save=null){
+  const modal=$('formula-info'),button=$('formula-apply');
+  $('formula-title').textContent=title;
+  $('formula-content').innerHTML=markup;
+  button.hidden=!save;button.disabled=false;
+  button.onclick=async()=>{
+    button.disabled=true;
+    try{await save();modal.close()}catch(e){alert(e.message)}finally{button.disabled=false}
+  };
+  modal.showModal();
+}
+function openPriceLink(id){
+  const catalog=state.medranoProductCatalog,product=catalog.find(p=>p.id===id);
+  if(!product||currentRole()!=='administrador')return;
+  const choices=catalog.filter(p=>p.id!==id&&p.activo&&p.categoria===product.categoria&&p.unidad===product.unidad&&!p.precio_de_v106&&p.tokens_por_unidad>0);
+  if(catalog.some(p=>p.precio_de_v106===id))return alert('Otras fichas usan este precio. Desvinculalas antes de cambiar su origen.');
+  formulaDialog(product.nombre,`<label class="field-label">Usar precio de<select id="formula-parent" class="text-input"><option value="">Precio independiente</option>${choices.map(p=>`<option value="${escapeHtml(p.id)}" ${p.id===product.precio_de_v106?'selected':''}>${escapeHtml(p.nombre)} · ${formatTokens(p.tokens_por_unidad)}</option>`).join('')}</select></label>
+  <p class="muted">${choices.length?'Los cambios de precio se aplicarán a los lotes vinculados y las comandas pendientes sin pagar. Al separar la ficha conserva su último valor.':'Primero asigná un precio a otra ficha de la misma sección y unidad.'}</p>`,async()=>{
+    const q=await db.rpc('compartir_precio_v106',{p_id:id,p_origen:$('formula-parent').value||null});
+    if(q.error)throw q.error;
+    await refreshMedranoModules('catalog','inventory','orders');
+  });
+}
+async function showLabTrace(item){
+  const q=await db.rpc('traza_producto_v106',{p_id:item.id});
+  if(q.error)return alert(q.error.message);
+  const fmt=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:8});
+  formulaDialog(item.nombre+' · '+(item.lote||'Sin lote'),q.data?.length?q.data.map(j=>`<section><strong>${escapeHtml(j.producto)}</strong>
+  <p>${new Date(j.fecha).toLocaleString('es-AR')} · ${fmt(j.cantidad)} ${escapeHtml(j.unidad)}</p><ul>${(j.insumos||[]).map(i=>`<li>${escapeHtml(i.nombre)} · ${fmt(i.cantidad)} ${escapeHtml(i.unidad)}${i.masa?' · '+fmt(i.masa)+' g medidos':''}<br>${i.lote?escapeHtml((i.historico?'Lote actual del insumo ':'Lote ')+i.lote):'Sin lote registrado'}</li>`).join('')}</ul></section>`).join(''):'<p>Sin producción vinculada a este registro.</p>');
+}
+function bindFormulaInventory(items,key){
+  if(!['cremas','capsulas','resina','aceites'].includes(key))return;
+  const table=app.querySelector('.stock-table'),catalog=new Map(state.medranoProductCatalog.map(p=>[p.id,p]));
+  if(!table)return;
+  if(key==='cremas'){
+    const families=[...new Set(items.map(i=>catalog.get(i.catalogo_producto_id)?.familia_v106||'Cremas'))].sort();
+    const toolbar=app.querySelector('.stock-table-toolbar');
+    if(toolbar&&families.length)toolbar.insertAdjacentHTML('beforeend',`<select class="text-input" aria-label="Filtrar por categoría" data-family-filter><option value="">Todas las categorías</option>${families.map(f=>`<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('')}</select>`);
+  }
+  [...table.tBodies[0].rows].forEach((row,index)=>{
+    const item=items[index];if(!item)return;
+    const product=catalog.get(item.catalogo_producto_id);
+    if(key==='cremas')row.dataset.family=product?.familia_v106||'Cremas';
+    if(product?.familia_v106){
+      if(item.descripcion_v106&&item.descripcion_v106!==item.nombre)row.cells[0].insertAdjacentHTML('beforeend',`<br><small>${escapeHtml(item.descripcion_v106)}</small>`);
+      row.cells[0].insertAdjacentHTML('beforeend',`<br><small>${escapeHtml(product.familia_v106)}${Number(item.tokens_por_unidad)>0?'':' · Sin precio'}</small>`);
+      if(key==='cremas'&&!item.presentacion_cantidad){
+        for(let i=1;i<=4;i++)row.cells[i].textContent='—';
+        row.cells[6].innerHTML=`<strong>${Number(item.cantidad).toLocaleString('es-AR')} ${escapeHtml(item.unidad)}</strong>${medranoAvailabilityHtml(key,item.id,item.cantidad,item.unidad)}`;
+      }
+      const edit=row.querySelector('[data-edit-lab]');
+      if(edit){
+        edit.removeAttribute('data-edit-lab');edit.textContent='Corregir saldo';
+        edit.onclick=async()=>{
+          const raw=prompt('Cantidad física en '+item.unidad,String(item.cantidad));if(raw===null)return;
+          const amount=Number(raw.replace(',','.'));
+          if(!raw.trim()||!Number.isFinite(amount)||amount<0||item.unidad==='unidades'&&!Number.isInteger(amount))return alert('Cantidad inválida.');
+          const reason=prompt('Motivo de la corrección');if(!reason)return;
+          const q=await db.rpc('corregir_stock_medrano',{p_sector:'laboratorio',p_categoria:key,p_stock_id:item.id,p_cantidad:amount,p_motivo:reason.trim()});
+          if(q.error)return alert(q.error.message);
+          await refreshMedranoModules('inventory','orders');
+        };
+      }
+      row.querySelector('[data-remove-lab]')?.remove();
+    }
+    const btn=document.createElement('button');btn.type='button';btn.className='secondary compact-button';btn.textContent='Trazabilidad';
+    btn.onclick=()=>showLabTrace(item);row.cells[row.cells.length-1].append(btn);
+  });
+}
+
 function labCreamInventoryMarkup(items){
   return `<thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="text">Perfil de cannabinoides</th><th data-sort-type="text">Ratio</th><th data-sort-type="number">Concentración</th><th data-sort-type="number">Presentación</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Disponible</th><th>Acciones</th></tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(formatMeasurementText(item.nombre))}</td><td>${escapeHtml(medranoCannabinoidProfile(item))}</td><td>${escapeHtml(medranoCannabinoidRatio(item))}</td><td data-sort-value="${Number(item.concentracion_denominador)||0}">${item.concentracion_denominador?`1:${Number(item.concentracion_denominador).toLocaleString('es-AR',{maximumFractionDigits:2})}`:'Sin cargar'}</td><td data-sort-value="${Number(item.presentacion_cantidad)||0}">${item.presentacion_cantidad?`${Number(item.presentacion_cantidad).toLocaleString('es-AR',{maximumFractionDigits:2})} ${escapeHtml(item.presentacion_unidad||'g')}`:'Sin cargar'}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')} unidades</strong>${medranoAvailabilityHtml('cremas',item.id,item.cantidad,'unidades')}</td><td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="8">No hay cremas disponibles.</td></tr>'}</tbody>`;
 }
@@ -1808,6 +1878,7 @@ function renderLabInventory(medranoNav,bindModuleNav,category){
   }
   const balanceHeader=[...(app.querySelector('.stock-table')?.tHead?.rows?.[0]?.cells||[])].find(cell=>cell.textContent.trim()==='Disponible');
   if(balanceHeader)balanceHeader.textContent='Stock físico / reservado / disponible';
+  bindFormulaInventory(items,category.key);
   bindModuleNav();bindStockTableTools(app);bindMedranoStockHistoryButtons();
   $('medrano-laboratory-back').onclick=()=>{state.medranoView='stock-laboratorio';render()};
   const add=$('lab-add-item');if(add)add.onclick=()=>openLabItemDialog();
@@ -2004,7 +2075,7 @@ function renderMedranoPatients(medranoNav,bindModuleNav){
 }
 
 
-const medranoOrderCategories={flores:'Flores',resina:'Resina',aceites:'Aceites',cremas:'Cremas',capsulas:'Cápsulas',mostrador:'Mostrador'};
+const medranoOrderCategories={flores:'Flores',resina:'Resina',aceites:'Aceites',cremas:'Cremas y otros preparados',capsulas:'Cápsulas',mostrador:'Mostrador'};
 const medranoLabOrderTypes=new Set(['resina','aceites','cremas','capsulas']);
 function medranoLabOrderView(order,items){
   const labItems=items.filter(item=>item.comanda_id===order.id&&medranoLabOrderTypes.has(item.tipo));
@@ -2272,7 +2343,7 @@ function medranoCatalog(tipo,editing=null){
   const include=id=>editing?.items.some(i=>i.tipo===tipo&&i.origen_id===id);
   if(tipo==='flores')return state.medranoDispensarioLots.map(x=>{const genetic=state.geneticas.find(g=>String(g.id)===String(x.genetica_id));return{id:x.id,name:`${genetic?.nombre||medranoLotGeneticName(x)} · ${x.codigo_lote} · ${stockLotSizes[x.tamano]||'Sin tamaño'}`,qty:Number(x.gramos_actual),unit:'g',tokens:medranoFlowerTokenPrice(x.tamano)}});
   if(tipo==='mostrador')return state.medranoCounterItems.filter(x=>x.activo!==false||include(x.id)).map(x=>({id:x.id,name:x.nombre,qty:Number(x.cantidad),unit:'unidades',tokens:Number(x.tokens_por_unidad)||0}));
-  const stocked=state.medranoLabItems.filter(x=>x.categoria===tipo&&(!x.es_aceite_base||include(x.id))&&(x.activo||include(x.id))).map(x=>{const genetic=medranoLabGeneticName(x),trace=[tipo==='aceites'?resinLabel(x.rosin_pct):'',tipo==='resina'?x.perfil_cannabinoide:'',tipo==='resina'&&x.proporcion_cannabinoides?'Ratio '+x.proporcion_cannabinoides.replaceAll('-',':'):'',genetic!=='—'?genetic:'',x.lote?`Lote ${x.lote}`:''].filter(Boolean).join(' · ');return{id:x.id,name:`${x.nombre}${trace?` · ${trace}`:''}`,qty:Number(x.cantidad),unit:x.unidad,tokens:tipo==='resina'?resinRate(x.nombre):Number(x.tokens_por_unidad)||0}});
+  const stocked=state.medranoLabItems.filter(x=>x.categoria===tipo&&(!x.es_aceite_base||include(x.id))&&(x.activo||include(x.id))).map(x=>{const genetic=medranoLabGeneticName(x),trace=[x.descripcion_v106&&x.descripcion_v106!==x.nombre?x.descripcion_v106:'',tipo==='aceites'?resinLabel(x.rosin_pct):'',tipo==='resina'?x.perfil_cannabinoide:'',tipo==='resina'&&x.proporcion_cannabinoides?'Ratio '+x.proporcion_cannabinoides.replaceAll('-',':'):'',genetic!=='—'?genetic:'',x.lote?`Lote ${x.lote}`:''].filter(Boolean).join(' · ');return{id:x.id,name:`${x.nombre}${trace?` · ${trace}`:''}`,qty:Number(x.cantidad),unit:x.unidad,tokens:tipo==='resina'?resinRate(x.nombre):Number(x.tokens_por_unidad)||0}});
   return tipo==='aceites'?[...stocked,...medranoCustomOilCatalog()]:stocked;
 }
 function updateMedranoMultiProduct(row){
@@ -2803,11 +2874,11 @@ function oilPriceRows(product,common){
     name:[common.name,lot.lote,resinLabel(lot.rosin_pct)].filter(Boolean).join(' · '),
     tokens:Number(lot.tokens_por_unidad)||0}));
 }
-const medranoCatalogCategoryLabels={resina:'Resina',aceites:'Aceites',cremas:'Cremas',capsulas:'Cápsulas',mostrador:'Mostrador'};
+const medranoCatalogCategoryLabels={resina:'Resina',aceites:'Aceites',cremas:'Cremas y otros preparados',capsulas:'Cápsulas',mostrador:'Mostrador'};
 function medranoTokenPriceRows(){
   const flowers=Object.entries(stockLotSizes).map(([size,label])=>{const row=state.medranoFlowerPrices.find(item=>item.tamano===size);return{type:'flores',id:row?.id||'',size,category:'Flores',name:`Flores ${label}`,unit:'g',tokens:Number(row?.tokens_por_gramo)||0,active:true}});
   const catalog=state.medranoProductCatalog.flatMap(product=>{
-    const common={type:product.categoria,id:product.id,category:medranoCatalogCategoryLabels[product.categoria]||product.categoria,
+    const common={type:product.categoria,id:product.id,parent:product.precio_de_v106,category:product.familia_v106||medranoCatalogCategoryLabels[product.categoria]||product.categoria,
       name:formatMeasurementText(product.nombre),unit:product.unidad==='unidades'?'unidad':product.unidad,
       tokens:Number(product.tokens_por_unidad)||0,active:product.activo!==false};
     return product.categoria==='aceites'?oilPriceRows(product,common):[common];
@@ -2995,7 +3066,7 @@ async function saveMedranoTokenPrice(button){
   }
   const tableRow=button.closest('tr'),money=tableRow.querySelector('[data-token-money]');if(money){money.textContent=formatMoney(tokens*1000);money.dataset.sortValue=String(tokens*1000)}
   input.closest('td').dataset.sortValue=String(tokens);
-  await refreshMedranoModules('catalog','orders');
+  await refreshMedranoModules('catalog','orders','inventory');
 }
 function openMedranoCatalogDialog(){
   $('medrano-catalog-category').value='aceites';
@@ -3017,8 +3088,18 @@ function renderMedranoPriceList(medranoNav,bindModuleNav){
   if(!state.medranoPriceListReady){app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2></div></section><section class="panel error-panel"><strong>Falta actualizar el catálogo de productos.</strong><p>Aplicá la migración V3.25.1 en Supabase y luego tocá Reintentar.</p><button id="medrano-retry-load" class="primary compact-button" type="button">Reintentar</button></section>`;bindModuleNav();$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};bindMedranoLoadRetry();return}
   const prices=medranoTokenPriceRows(),editable=currentRole()==='administrador';
   app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2><p class="muted">Catálogo central · 1 Token = $1.000 · Rosin y BHO tienen precios por gramo independientes. Los productos nuevos elaborados aparecen automáticamente como “Sin precio” salvo que tengan cálculo automático. Los aceites se calculan por lote. Sin lote se muestran las dos referencias puras.</p></div>${editable?'<button id="medrano-catalog-add" class="primary compact-button" type="button">+ Agregar producto</button>':''}</section>
-  <section class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${editable&&p.lotId&&p.share==null?`<br><button type="button" class="secondary compact-button" data-oil-source="${escapeHtml(p.lotId)}">Indicar origen</button>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic||!editable?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="number" min="0" step="0.01" value="${p.tokens}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span>':!editable?'':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
+  <section class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.parent?`<br>Precio de ${escapeHtml(state.medranoProductCatalog.find(c=>c.id===p.parent)?.nombre||'otra ficha')}`:''}${editable&&['cremas','capsulas'].includes(p.type)?`<br><button type="button" class="secondary compact-button" data-link-rate="${escapeHtml(p.id)}">${p.parent?'Cambiar vínculo':'Compartir precio'}</button>`:''}${editable&&p.lotId&&p.share==null?`<br><button type="button" class="secondary compact-button" data-oil-source="${escapeHtml(p.lotId)}">Indicar origen</button>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic||p.parent||!editable?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="number" min="0" step="0.01" value="${p.tokens}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span>':!editable||p.parent?'':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
   bindModuleNav();bindStockTableTools(app);$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};if(editable)$('medrano-catalog-add').onclick=openMedranoCatalogDialog;
+  if(prices.some(p=>p.active&&!(p.tokens>0))){
+    const search=app.querySelector('[data-stock-search]');
+    if(search){
+      const pending=document.createElement('button');
+      pending.type='button';pending.className='secondary compact-button';pending.textContent='Sin precio ('+prices.filter(p=>p.active&&!(p.tokens>0)).length+')';
+      pending.onclick=()=>{search.value=search.value==='Sin precio'?'':'Sin precio';search.dispatchEvent(new Event('input',{bubbles:true}))};
+      search.after(pending);
+    }
+  }
+  app.querySelectorAll('[data-link-rate]').forEach(b=>b.onclick=()=>openPriceLink(b.dataset.linkRate));
   const bases=state.medranoLabItems.filter(x=>x.activo&&x.es_aceite_base&&x.rosin_pct==null);
   if(editable&&bases.length)app.insertAdjacentHTML('beforeend',`<section class="panel"><h3>Aceites base sin origen</h3>${bases.map(x=>`<button class="secondary" data-oil-source="${escapeHtml(x.id)}">${escapeHtml(x.nombre)} · ${escapeHtml(x.lote||'Sin lote')} · Indicar origen</button>`).join('')}</section>`);
   app.querySelectorAll('[data-oil-source]').forEach(button=>button.onclick=async()=>{
@@ -3056,7 +3137,7 @@ const medranoLaboratoryCategories=[
   {key:'flores',label:'Flores',description:'Materia prima para elaboraciones'},
   {key:'resina',label:'Resina'},
   {key:'aceites',label:'Aceites'},
-  {key:'cremas',label:'Cremas'},
+  {key:'cremas',label:'Cremas y otros preparados'},
   {key:'capsulas',label:'Cápsulas'},
   {key:'insumos',label:'Insumos',description:'Materiales utilizados en el laboratorio'}
 ];
@@ -3075,12 +3156,12 @@ function renderMedranoLaboratoryStock(medranoNav,bindModuleNav,categoryKey=''){
   renderLabInventory(medranoNav,bindModuleNav,category);
 }
 const medranoJobTypes={comanda_paciente:'Comanda para paciente',aceite_base:'Aceite base',aceite_final:'Aceite final',crema:'Crema',capsulas:'Cápsulas',resina:'Extracción de resina',otra_produccion:'Otra producción'};
-const medranoProductionCategory={resina:'resina',aceite_base:'aceites',aceite_final:'aceites',crema:'cremas',capsulas:'capsulas'};
+const medranoProductionCategory={otra_produccion:'cremas',resina:'resina',aceite_base:'aceites',aceite_final:'aceites',crema:'cremas',capsulas:'capsulas'};
 function labProductionMaterialRow(category,id='',quantity='',requiredProfile='',measuredMass=''){
   const type=typeof $==='function'?$('lab-production-type')?.value:'';
-  const options=(state.medranoLabItems||[]).filter(i=>i.categoria===category&&(i.activo||i.id===id)&&(type==='aceite_final'?category==='aceites'&&i.unidad==='ml'&&i.es_aceite_base&&!String(i.perfil_cannabinoide||'').includes('-')&&(!requiredProfile||i.perfil_cannabinoide===requiredProfile):type!=='aceite_base'||category==='resina'&&i.unidad==='g'||category==='insumos'&&i.unidad==='ml'&&i.tipo_insumo!=='envase'||category==='aceites'&&i.unidad==='ml'&&i.es_aceite_base));
+  const options=(state.medranoLabItems||[]).filter(i=>i.categoria===category&&(i.activo||i.id===id)&&(type!=='otra_produccion'||category!=='aceites'||i.es_aceite_base)&&(type==='aceite_final'?category==='aceites'&&i.unidad==='ml'&&i.es_aceite_base&&!String(i.perfil_cannabinoide||'').includes('-')&&(!requiredProfile||i.perfil_cannabinoide===requiredProfile):type!=='aceite_base'||category==='resina'&&i.unidad==='g'||category==='insumos'&&i.unidad==='ml'&&i.tipo_insumo!=='envase'||category==='aceites'&&i.unidad==='ml'&&i.es_aceite_base));
   const label=type==='aceite_final'?`Aceite base ${requiredProfile||'cannabinoide'}`:type==='aceite_base'?({resina:'Resina',insumos:'Aceite puro',aceites:'Aceite preparado'}[category]||medranoLabCategoryName(category)):medranoLabCategoryName(category);
-  const removable=['aceite_base','aceite_final'].includes(type)||category==='insumos';
+  const removable=['aceite_base','aceite_final','otra_produccion'].includes(type)||category==='insumos';
   return `<div class="lab-production-material" data-category="${category}" data-required-profile="${escapeHtml(requiredProfile)}"><label class="field-label">${escapeHtml(label)}<select class="text-input lab-material-id"><option value="">Elegí un producto</option>${options.map(i=>`<option value="${escapeHtml(i.id)}" ${i.id===id?'selected':''}>${escapeHtml(i.nombre)}${category==='aceites'?' · '+escapeHtml(resinLabel(i.rosin_pct)):''}${i.tipo_insumo==='envase'&&i.capacidad_envase?` · ${Number(i.capacidad_envase).toLocaleString('es-AR',{maximumFractionDigits:2})} ${escapeHtml(i.unidad_capacidad)}`:''}${i.perfil_cannabinoide?` · ${escapeHtml(medranoCannabinoidProfile(i))}`:''}${category==='resina'&&i.proporcion_cannabinoides?` · Ratio ${escapeHtml(i.proporcion_cannabinoides)}`:''}${category==='resina'&&i.genetica_id?` · Genética ${escapeHtml(medranoLabGeneticName(i))}`:''}${i.concentracion_denominador?` · 1:${Number(i.concentracion_denominador).toLocaleString('es-AR',{maximumFractionDigits:2})}`:''}${i.lote?` · ${category==='resina'?'Lote ':''}${escapeHtml(i.lote)}`:''} (${Number(i.cantidad).toLocaleString('es-AR')} ${escapeHtml(i.unidad)})</option>`).join('')}</select></label><label class="field-label">${type==='aceite_final'?'Cantidad calculada':'Cantidad que se va a usar'}<input class="text-input lab-material-quantity" type="number" min="0.01" step="0.001" inputmode="decimal" value="${escapeHtml(quantity)}" ${type==='aceite_final'?'readonly':''}></label>${['crema','capsulas'].includes(type)&&category==='insumos'?`<label class="field-label lab-mass-field" hidden>Peso medido de esta cantidad (g)<input class="text-input lab-material-mass" type="number" step="any" min="0.001" value="${escapeHtml(measuredMass??'')}"></label>`:''}${removable&&type!=='aceite_final'?'<button class="secondary compact-button lab-material-remove" type="button">Quitar</button>':''}</div>`;
 }
 function labProductionMaterialsValue(){return [...$('lab-production-materials').querySelectorAll('.lab-production-material')].map(row=>({id:row.querySelector('.lab-material-id').value,cantidad:Number(row.querySelector('.lab-material-quantity').value),raw:row.querySelector('.lab-material-quantity').value,masa_pesada_g:Number(row.querySelector('.lab-material-mass')?.value)||null,category:row.dataset.category}))}
@@ -3233,6 +3314,20 @@ function labRecipePendingMarkup(message){return `<div class="lab-recipe-pending"
 function labProductionOutputOptions(selected='',selectedName=''){
   updateLabMassFields();
   const type=$('lab-production-type').value,category=medranoProductionCategory[type];
+  const other=type==='otra_produccion';
+  $('other-fields').hidden=!other;
+  $('lab-production-output-field').hidden=other;
+  $('lab-production-name').maxLength=other?100:180;
+  if(other){
+    $('lab-production-resin-meta').hidden=true;
+    $('lab-production-oil-summary').hidden=true;
+    $('lab-production-name-field').hidden=false;
+    $('lab-production-unit-field').hidden=false;
+    $('lab-production-unit').disabled=false;
+    $('lab-production-output').innerHTML='';
+    $('other-families').innerHTML=[...new Set(state.medranoProductCatalog.filter(p=>p.categoria==='cremas'&&p.familia_v106&&p.familia_v106!=='Cremas').map(p=>p.familia_v106))].map(f=>`<option value="${escapeHtml(f)}"></option>`).join('');
+    return;
+  }
   $('lab-production-output-field').firstChild.textContent=type==='aceite_final'?'Resultado automático':'Producto obtenido';
   $('lab-production-resin-meta').hidden=type!=='resina';
   $('lab-production-oil-summary').hidden=!['aceite_base','aceite_final','crema','capsulas'].includes(type);
@@ -3306,7 +3401,7 @@ function labProductionMaterialDefaults(job=null){
     return;
   }
   const rows=type==='aceite_final'?jobRows.filter(x=>x.categoria==='aceites'):jobRows;
-  const required=type==='resina'?['flores']:type==='crema'?['resina','insumos','insumos']:['resina','insumos'];
+  const required=type==='otra_produccion'?['insumos']:type==='resina'?['flores']:type==='crema'?['resina','insumos','insumos']:['resina','insumos'];
   $('lab-production-materials').innerHTML=rows.length?rows.map(x=>labProductionMaterialRow(x.categoria,x.stock_id,x.cantidad,'',x.masa_pesada_g)).join(''):required.map(x=>labProductionMaterialRow(x)).join('');
   $('lab-production-add-material').hidden=['resina','aceite_base'].includes(type);
   $('lab-production-add-material').textContent='+ Agregar insumo';
@@ -3342,12 +3437,25 @@ function openLabProduction(job=null,orderItem=null){
   $('lab-production-expected').value=metadata.resultado_esperado??'';
   $('lab-production-detail').value=orderItem?`Aceite a pedido · Comanda ${orderItem.comanda_id}`:job?.detalle||'';
   labProductionOutputOptions(job?.resultado_stock_id||'',job?.producto||'');
-  if(orderItem)$('lab-production-type').disabled=true;
+  $('other-family').value=metadata.familia||'';
+  $('other-expected').value=metadata.resultado_esperado||'';
+  if(job?.tipo==='otra_produccion')$('lab-production-name').value=metadata.nombre||'';
+  [...$('lab-production-type').options].find(o=>o.value==='otra_produccion').disabled=Boolean(job&&job.tipo!=='otra_produccion');
+  if(orderItem||job?.tipo==='otra_produccion')$('lab-production-type').disabled=true;
   else $('lab-production-type').disabled=false;
   $('lab-production-dialog').showModal();
 }
 async function saveLabProduction(){
   const type=$('lab-production-type').value,output=$('lab-production-output').value;
+  if(type==='otra_produccion'){
+    const rows=labProductionMaterialsValue(),unit=$('lab-production-unit').value,qty=Number($('other-expected').value);
+    const family=$('other-family').value.trim(),name=$('lab-production-name').value.trim();
+    if(!family||!name||!Number.isFinite(qty)||qty<=0||unit==='unidades'&&!Number.isInteger(qty))throw new Error('Revisá categoría, nombre y cantidad prevista.');
+    if(!rows.length||rows.length>40||rows.some(r=>!r.id||!Number.isFinite(r.cantidad)||r.cantidad<=0)||new Set(rows.map(r=>r.id)).size!==rows.length)throw new Error('Revisá los insumos y las cantidades. Cargá cada lote una sola vez.');
+    const q=await db.rpc('guardar_otro_v106',{p_id:state.editMedranoLabJob?.id||null,p_familia:family,p_nombre:name,p_unidad:unit,p_previsto:qty,p_insumos:rows.map(({id,cantidad})=>({id,cantidad})),p_detalle:$('lab-production-detail').value.trim()});
+    if(q.error)throw q.error;
+    closeDialog('lab-production-dialog');state.editMedranoLabJob=null;await refreshMedranoModules('laboratory','orders');return;
+  }
   const draft=type==='aceite_base'?labOilBaseDraft():null;
   const finalOilDraft=type==='aceite_final'?labFinalOilDraft():null;
   const creamDraft=type==='crema'?labCreamDraft():null;
@@ -3396,6 +3504,18 @@ function openLabProductionFinish(job){
   $('lab-base-concentration').value='';$('lab-base-loss-note').value='';
   const loss=$('lab-base-loss'),field=$('lab-production-return');
   field.oninput=()=>{loss.hidden=!(job.tipo==='aceite_base'&&Number(field.value)>0&&Number(field.value)<Number(job.resultado_metadata?.volumen_teorico))};
+  const named=['crema','capsulas','aceite_final','otra_produccion'].includes(job.tipo);
+  $('formula-finish').hidden=!named;
+  const alias=$('formula-alias'),match=$('formula-match');
+  alias.value='';alias.disabled=false;
+  if(named){
+    match.textContent='Buscando la fórmula en el catálogo…';
+    db.rpc('consultar_formula_v106',{p_id:job.id}).then(({data,error})=>{
+      if(state.finishMedranoLabJob!==job)return;
+      match.textContent=error?'La fórmula se verificará al guardar.':data?'Ya existe «'+data+'». Se conservará la ficha y se agregará otro lote.':'Nueva fórmula. Si el nombre automático ya existe se agregará un código para diferenciarla.';
+      if(data){alias.value=data;alias.disabled=true}
+    });
+  }
   field.oninput();$('lab-production-finish-dialog').showModal();
 }
 async function finishLabProduction(){
@@ -3412,9 +3532,11 @@ async function finishLabProduction(){
     args.p_motivo=$('lab-base-loss-note').value.trim();
     if(args.p_concentracion<=1||args.p_motivo.length<3)throw new Error('Ingresá la concentración verificada y la explicación de la merma.');
   }
-  const q=loss?await db.rpc('finalizar_base_con_merma_v89',args):await db.rpc('finalizar_produccion_laboratorio',args);
+  const named=['crema','capsulas','aceite_final','otra_produccion'].includes(job.tipo);
+  const q=named?await db.rpc('cerrar_formula_v106',{...args,p_nombre:$('formula-alias').disabled?null:$('formula-alias').value.trim()||null}):loss?await db.rpc('finalizar_base_con_merma_v89',args):await db.rpc('finalizar_produccion_laboratorio',args);
   if(q.error)throw q.error;
   closeDialog('lab-production-finish-dialog');state.finishMedranoLabJob=null;await refreshMedranoModules('laboratory','inventory','catalog','orders');
+  if(named&&q.data&&!(Number(q.data.precio)>0))alert('Lote '+q.data.lote+' registrado. «'+q.data.nombre+'» quedó sin precio. Administración debe revisar la Lista de precios antes de usarlo en una comanda.');
 }
 function medranoJobDay(value){return value?new Date(value).toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'}):''}
 function openMedranoLabJobDialog(type='aceite_base',job=null){
@@ -4209,7 +4331,9 @@ function bindMedranoDialogActions(){
   $('medrano-credit-cancel').onclick=()=>closeDialog('medrano-credit-dialog');
   $('medrano-credit-tokens').oninput=updateMedranoCreditTotal;
   $('medrano-credit-save').onclick=async()=>{const b=$('medrano-credit-save');b.disabled=true;try{await saveMedranoCredit()}catch(e){console.error(e);alert(e.message||'No se pudieron acreditar los Tokens.')}finally{b.disabled=false}};
-  $('lab-production-type').onchange=()=>{const type=$('lab-production-type').value;$('lab-production-final-oil-fields').hidden=type!=='aceite_final';if(type==='aceite_final')setupLabFinalOilFields();labProductionMaterialDefaults();$('lab-production-unit').value=({resina:'g',aceite_base:'ml',aceite_final:'unidades',crema:'unidades',capsulas:'unidades'}[type]);$('lab-production-name').value='';$('lab-production-resin-profile').value='';$('lab-production-resin-ratio').value='';labProductionOutputOptions()};
+  $('other-resin').onclick=()=>addLabProductionMaterial('resina');
+  $('other-base').onclick=()=>addLabProductionMaterial('aceites');
+  $('lab-production-type').onchange=()=>{const type=$('lab-production-type').value;$('lab-production-final-oil-fields').hidden=type!=='aceite_final';if(type==='aceite_final')setupLabFinalOilFields();labProductionMaterialDefaults();$('lab-production-unit').value=({resina:'g',aceite_base:'ml',aceite_final:'unidades',crema:'unidades',capsulas:'unidades',otra_produccion:'unidades'}[type]);$('lab-production-name').value='';$('lab-production-resin-profile').value='';$('lab-production-resin-ratio').value='';labProductionOutputOptions()};
   $('lab-production-add-material').onclick=()=>addLabProductionMaterial($('lab-production-type').value==='aceite_final'?'aceites':'insumos');
   $('lab-production-add-resin').onclick=()=>addLabProductionMaterial('resina');
   $('lab-production-add-prepared-oil').onclick=()=>addLabProductionMaterial('aceites');
@@ -4462,6 +4586,7 @@ const helpSections={
     },
     Laboratorio:{
       'Nueva producción':'Elegí el tipo de trabajo. Cargá los datos de presentación, perfil y lote que pide el formulario. En los aceites, revisá el origen de cada material. La app lo usa para calcular el precio por lote.',
+      'Otros preparados y precios':'En + Producción elegí Otro preparado. Escribí o elegí la categoría, cargá los insumos y la cantidad prevista. Al finalizar, revisá la ficha sugerida. Las fórmulas nuevas tienen precio independiente. En Administración → Lista de precios podés vincularlas a otra ficha compatible. Para separarlas, elegí Cambiar vínculo y Precio independiente. Consultá los ingredientes en Stock → Laboratorio → Trazabilidad.',
       'Trabajos y materiales':'Abrí la tarea o creá un trabajo. Elegí los lotes que corresponden y revisá las unidades y la disponibilidad. Al iniciar, los materiales quedan reservados.',
       'Pedidos del dispensario':'Abrí la preparación desde la comanda y verificá la composición solicitada. Vinculá el trabajo al pedido para que el resultado quede asociado a esa línea.',
       'Finalización e historial':'Al finalizar ingresá el resultado real y verificá los consumos y el nuevo lote en Stock. Si un trabajo quedó pendiente consultá su estado antes de repetirlo.'
@@ -5007,10 +5132,12 @@ function bindStockTableTools(root=document){
     const table=wrapper.querySelector('table');
     if(!table)return;
     const rows=()=>Array.from(table.tBodies?.[0]?.rows||[]).filter(r=>!r.dataset.emptyRow);
+    const family=wrapper.querySelector('[data-family-filter]');
     const applyFilter=()=>{
       const q=stockSearchNormalize(input?.value||'');
-      rows().forEach(row=>{row.hidden=!!q&&!stockSearchNormalize(row.textContent).includes(q)});
+      rows().forEach(row=>{row.hidden=Boolean(family?.value&&row.dataset.family!==family.value)||!!q&&!stockSearchNormalize(row.textContent).includes(q)});
     };
+    family?.addEventListener('change',applyFilter);
     if(input)input.addEventListener('input',applyFilter);
     table.querySelectorAll('th[data-sort-type]').forEach((th,index)=>{
       th.classList.add('stock-sortable');
