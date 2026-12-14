@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.100';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.102';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.100';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.102';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.100';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.102';
 
-const APP_VERSION='3.26.100';
+const APP_VERSION='3.26.102';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -132,7 +132,12 @@ function upcomingHarvestDates(r,from=today(),count=10){
   const base=add(parse(r.floraStart),56),periods=Math.max(0,Math.ceil(diff(from,base)/77)),first=add(base,periods*77);
   return Array.from({length:count},(_,index)=>add(first,index*77));
 }
-function routine(date){const out=[],day=dow(date),push=(room,name,detail,keyName=name)=>{const keyRoom=room==='Vege 1'?'Veges':room;out.push({id:`${ymd(date)}|${keyRoom}|${keyName}`,key:`${ymd(date)}|${keyRoom}|${keyName}`,date:ymd(date),room,task:name,detail,type:'rutina',custom:false})};for(const r of rules){const c=r.type==='esquejes'?{cut:cut(date)}:cycle(r,date);if(r.type==='vege'&&!vegesOccupied(date))continue;if(!['esquejes','trabajo'].includes(r.type)&&!(r.name==='Flora 1'&&r.automaticIrrigation))push(r.name,'Riego','');if(r.type==='esquejes'&&c.cut.active)push(r.name,'Mantenimiento',c.cut.label);if(r.name==='Flora 1'){if(transplant(r,date))push(r.name,'Calibrar riego','');if(startWeek(r,date,1))push(r.name,'Calibrar riego','');if(startWeek(r,date,7))push(r.name,'Calibrar riego','')}if(['lunes','miercoles','viernes'].includes(day)){if(['vege','madres'].includes(r.type))push(r.name,'Fumigacion',day==='miercoles'?'ABA + OIL + Nissorun':'ABA + OIL');if(r.type==='flora'&&(c.stage==='vege'||(c.stage==='flora'&&c.week<=3)))push(r.name,'Fumigacion',day==='miercoles'?'ABA + OIL + Nissorun':'ABA + OIL')}if(day==='jueves'){if(['vege','madres'].includes(r.type))push(r.name,'KNF','');if(r.type==='flora'&&(c.stage==='vege'||(c.stage==='flora'&&c.week<=6)))push(r.name,'KNF','')}if(r.type==='flora'){if(transplant(r,date)){push(r.name,'Enmienda','');push(r.name,'Trasplante','')}if(startWeek(r,date,1)){push(r.name,'Enmienda','');push(r.name,'Inicio flora','')}if(startWeek(r,date,4))push(r.name,'Enmienda','');if(same(date,add(c.fl,-1))){push(r.name,'Esquejes','');push(r.name,'Poda bajos','')}if(startWeek(r,date,4))push(r.name,'Schwazzing','');if(same(date,add(c.tr,1)))push(r.name,'Redes','');if(harvest(r,date))push(r.name,'Cosecha','')}
+function routine(date){const out=[],day=dow(date),push=(room,name,detail,keyName=name)=>{const keyRoom=room==='Vege 1'?'Veges':room;out.push({id:`${ymd(date)}|${keyRoom}|${keyName}`,key:`${ymd(date)}|${keyRoom}|${keyName}`,date:ymd(date),room,task:name,detail,type:'rutina',custom:false})};for(const r of rules){const c=r.type==='esquejes'?{cut:cut(date)}:cycle(r,date);if(r.type==='vege'&&!vegesOccupied(date))continue;if(!['esquejes','trabajo'].includes(r.type)&&!(r.name==='Flora 1'&&r.automaticIrrigation))push(r.name,'Riego','');if(r.type==='esquejes'&&c.cut.active)push(r.name,'Mantenimiento',c.cut.label);if(r.name==='Flora 1'){if(transplant(r,date))push(r.name,'Calibrar riego','');if(startWeek(r,date,1))push(r.name,'Calibrar riego','');if(startWeek(r,date,7))push(r.name,'Calibrar riego','')}if(['lunes','miercoles','viernes'].includes(day)){if(['vege','madres'].includes(r.type))push(r.name,'Fumigacion',day==='miercoles'?'ABA + OIL + Nissorun':'ABA + OIL');if(r.type==='flora'&&(c.stage==='vege'||(c.stage==='flora'&&c.week<=3)))push(r.name,'Fumigacion',day==='miercoles'?'ABA + OIL + Nissorun':'ABA + OIL')}if(day==='jueves'){if(['vege','madres'].includes(r.type))push(r.name,'KNF','');if(r.type==='flora'&&(c.stage==='vege'||(c.stage==='flora'&&c.week<=6)))push(r.name,'KNF','')}if(r.type==='flora'){if(transplant(r,date)){push(r.name,'Enmienda','');push(r.name,'Trasplante','')}
+  const weeklyPlan=ymd(date)>='2026-12-14';
+  const amendmentWeek=weeklyPlan ? c.week>=1 && c.week<=6 : c.week===1 || c.week===4;
+  if(amendmentWeek && startWeek(r,date,c.week))push(r.name,'Enmienda','');
+  if(startWeek(r,date,1))push(r.name,'Inicio flora','');
+  if(same(date,add(c.fl,-1))){push(r.name,'Esquejes','');push(r.name,'Poda bajos','')}if(startWeek(r,date,4))push(r.name,'Schwazzing','');if(same(date,add(c.tr,1)))push(r.name,'Redes','');if(harvest(r,date))push(r.name,'Cosecha','')}
 if(r.type==='vege'){
   if(cloneTransfer(date))push(r.name,'Trasplante',`Esquejes → ${r.name} · Enmienda completa`);
   if(ymd(date)>='2026-11-16'){
@@ -3817,6 +3822,13 @@ async function openSupplyApplication(t,preselected=[]){
   let context,recipes;
   try{context=supplyRecipeContext(t);recipes=window.rainbowsAmendmentRecipes?.();if(!recipes)throw new Error('No se pudo cargar la tabla de enmiendas. Recargá la app.')}catch(error){alert(error.message);return}
   const section=recipes[context.section],dlg=document.createElement('dialog');
+  // Reconstruir la tabla previa solo en la copia local de una tarea histórica.
+  if(context.section.startsWith('Flora') && t.date<'2026-12-14'){
+    for(const row of section.rows){
+      if(!['Compost','Turba','Harina de pescado','Bokashi'].includes(row[0]))continue;
+      row.splice(4,6,row[5],'-','-',row[4],'-','-');
+    }
+  }
   dlg.id='supply-application-dialog';dlg.className='dialog supply-application-dialog';
   dlg.innerHTML=`<form><h3>${context.knf?'Aplicar KNF':'Aplicar enmienda'}</h3><p class="muted">${escapeHtml(context.room)} · ${escapeHtml(t.task)} · ${escapeHtml(nice(parse(t.date)))}</p><p class="muted">${context.section==='Veges'?'Las cantidades de la tabla son el total de Veges. Registrá en esta tarea lo usado entre ambas salas.':'Cantidades totales de la tabla para esta sala.'} Podés ajustar las cantidades o poner cero si no se usó un producto.</p><label class="field-label">Receta / etapa<select class="text-input" name="stage">${section.headers.slice(1).map((label,index)=>`<option value="${index+1}" ${context.column===index+1?'selected':''}>${escapeHtml(label)}</option>`).join('')}</select></label>${context.knf?'<label class="field-label">Litros de agua preparados<input class="text-input" name="liters" type="text" inputmode="decimal" placeholder="Ej.: 100" autocomplete="off" required></label>':''}<div data-materials><p>Cargando stock…</p></div><h4>¿Quiénes la realizaron?</h4><div class="worker-options">${state.empleados.map(e=>`<label><input type="checkbox" name="worker" value="${escapeHtml(e.id)}" ${preselected.includes(e.id)?'checked':''}> ${escapeHtml(e.nombre)}</label>`).join('')||'<p>No hay empleados activos. Agregalos desde Config.</p>'}</div><label class="field-label">Observaciones / cambios a la receta<textarea class="text-input" name="notes" maxlength="1000" placeholder="Indicá cualquier cambio o producto que no se aplicó"></textarea></label><p data-feedback role="status" aria-live="polite"></p><menu><button type="button" class="secondary" data-cancel>Cancelar</button><button type="submit" class="primary" disabled>Confirmar aplicación</button></menu></form>`;
   document.body.append(dlg);dlg.onclose=()=>{dlg.remove();render()};dlg.showModal();
