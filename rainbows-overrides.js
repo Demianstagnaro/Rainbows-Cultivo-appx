@@ -1,9 +1,9 @@
-const RAINBOWS_OVERRIDES_VERSION='3.26.103';
+const RAINBOWS_OVERRIDES_VERSION='3.26.104';
 
 function escapeHtml(value){return String(value??'').replace(/[&<>\"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch]))}
 const floraAmendmentHeaders=['Producto','Trasplante / V1','Vege 2','Vege 3','Semana 1','Semana 2','Semana 3','Semana 4','Semana 5','Semana 6','Semana 7','Semana 8'];
 const shortAmendmentHeaders={
-  Veges:['Producto','Trasplante','Cada 10 días'],
+  Veges:['Producto','Trasplante','Cada 7 días'],
   Madres:['Producto','Enmienda 1','Enmienda 2','Enmienda 3']
 };
 const amendments={

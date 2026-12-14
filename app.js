@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.103';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.104';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.103';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.104';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.103';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.104';
 
-const APP_VERSION='3.26.103';
+const APP_VERSION='3.26.104';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -142,7 +142,8 @@ if(r.type==='vege'){
   if(cloneTransfer(date))push(r.name,'Trasplante',`Esquejes → ${r.name} · Enmienda completa`);
   if(ymd(date)>='2026-11-16'){
     const current=vegeCalendarCycle(date),daysSinceEntry=current?diff(date,current.entry):0;
-    if(daysSinceEntry>0&&daysSinceEntry%10===0)push(r.name,'Enmienda',`${daysSinceEntry/10}ª aplicación · ${daysSinceEntry} días desde ingreso · Cada 10 días`);
+    const interval=ymd(date)>='2026-12-14'?7:10;
+    if(daysSinceEntry>0&&daysSinceEntry%interval===0)push(r.name,'Enmienda',`${daysSinceEntry/interval}ª aplicación · ${daysSinceEntry} días desde ingreso · Cada ${interval} días`);
   }else{
     // Conserva el cronograma histórico anterior al cambio.
     if(cloneTransfer(add(date,-14)))push(r.name,'Enmienda','1ª aplicación · 14 días desde ingreso');
@@ -3867,6 +3868,7 @@ async function openSupplyApplication(t,preselected=[]){
   try{context=supplyRecipeContext(t);recipes=window.rainbowsAmendmentRecipes?.();if(!recipes)throw new Error('No se pudo cargar la tabla de enmiendas. Recargá la app.')}catch(error){alert(error.message);return}
   const section=recipes[context.section],dlg=document.createElement('dialog');
   // Reconstruir la tabla previa solo en la copia local de una tarea histórica.
+  if(context.section==='Veges'&&t.date<'2026-12-14')section.headers[2]='Cada 10 días';
   if(context.section.startsWith('Flora') && t.date<'2026-12-14'){
     for(const row of section.rows){
       if(!['Compost','Turba','Harina de pescado','Bokashi'].includes(row[0]))continue;
@@ -4402,7 +4404,7 @@ const helpSections={
     },
     'Info cultivo':{
       'Próximas cosechas':'Buscá la sala y el ciclo para consultar la fecha prevista. El peso se registra en Cosechas.',
-      'Enmiendas':'Elegí la tabla de tu sala y leé la columna de la etapa. Para registrar el consumo abrí la tarea del día, verificá las cantidades y confirmá. Si falta un vínculo, revisá el artículo y la unidad en Insumos.',
+      'Enmiendas':'Elegí la tabla de tu sala y leé la columna de la etapa. En Vege 1 y 2, la enmienda completa corresponde al trasplante y la de mantenimiento se repite cada 7 días desde el ingreso hasta el pase a Flora. Para registrar el consumo abrí la tarea del día, verificá las cantidades y confirmá. Si falta un vínculo, revisá el artículo y la unidad en Insumos.',
       'Genéticas':'Buscá por nombre o nomenclatura. Consultá la ficha antes de dar de alta una genética para evitar duplicados.',
       'Croquis':'Elegí sala, pileta o bandeja y maceta. Para repetir una genética usá la opción de completar y revisá las posiciones antes de guardar. Al vaciar la sala comprobá la fecha de cierre del período.',
       'Madres':'En Croquis abrí Madres y revisá la lista de genéticas. Actualizá la cantidad de ejemplares al incorporar o retirar plantas.',
