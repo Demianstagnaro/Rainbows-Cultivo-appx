@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.106';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.107';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.106';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.107';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.106';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.107';
 
-const APP_VERSION='3.26.106';
+const APP_VERSION='3.26.107';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -1322,7 +1322,7 @@ function renderSiteShell(){
   if(voiceButton)voiceButton.hidden=!isPalestina;
   if(!isPalestina&&voicePanel)voicePanel.hidden=true;
   if(config&&!isPalestina){config.hidden=true;config.style.display='none'}
-  if(help){help.hidden=false;help.style.display='inline-flex'}
+  if(help){const show=canViewOperations();help.hidden=!show;help.style.display=show?'inline-flex':'none'}
   if(palestina)palestina.classList.toggle('active',isPalestina);
   if(medrano){
     const allowed=canAccessMedrano();
@@ -4605,7 +4605,69 @@ const helpSections={
 
 let helpPath=[];
 let medranoHelpReturn='stock';
+// La ayuda se arma de nuevo en cada navegación, incluso después de un cambio de rol.
+function guidesForCurrentRole(){
+  if(!canViewOperations())return {};
+  const role=currentRole();
+  if(role==='administrador')return helpSections;
+  if(role==='medrano'&&canAccessMedrano()){
+    const m=helpSections.Medrano,admin=m.Administración,stock=m['Stock Medrano'];
+    return {Medrano:{
+      Administración:{
+        Comandas:admin.Comandas,
+        'Aceites a pedido':admin['Aceites a pedido'],
+        'Historial y eliminadas':admin['Historial y eliminadas'],
+        Pacientes:admin.Pacientes,
+        'Caja y tokens':admin['Caja y tokens'],
+        'Cobrar una comanda':admin['Cobrar una comanda'],
+        'Historial de caja':'En Caja tocá Historial y elegí la fecha para consultar los movimientos y los cierres registrados.',
+        'Lista de precios':'Buscá el producto y revisá los tokens por unidad. En aceites verificá el lote y el origen. Si falta un valor, avisá a un administrador.'
+      },
+      Dispensario:m.Dispensario,
+      Laboratorio:{...m.Laboratorio,
+        'Otros preparados y precios':'En + Producción elegí Otro preparado. Elegí o escribí la categoría, cargá los insumos y la cantidad prevista. Al finalizar revisá la ficha sugerida. Si falta el precio, avisá a un administrador. Para consultar los ingredientes, entrá en Stock → Laboratorio → Trazabilidad.'
+      },
+      'Stock Medrano':{
+        'Dispensario y mostrador':stock['Dispensario y mostrador'],
+        'Recepciones desde Palestina':stock['Recepciones desde Palestina'],
+        'Traslados internos':stock['Traslados internos'],
+        Laboratorio:stock.Laboratorio,
+        Movimientos:stock.Movimientos
+      }
+    }};
+  }
+  if(!canComplete())return {};
+  const p=helpSections.Palestina;
+  const sections={Hoy:p.Hoy,Calendario:p.Calendario,'Info cultivo':{...p['Info cultivo']}};
+  if(canViewHarvests())sections.Cosechas=p.Cosechas;
+  if(canManagePalestina()){
+    if(canViewStock())sections['Stock Palestina']=p['Stock Palestina'];
+    sections.Administración=p.Administración;
+  }else{
+    Object.assign(sections['Info cultivo'],{
+      'Próximas cosechas':'Buscá la sala y el ciclo para consultar la fecha prevista en el calendario.',
+      'Genéticas':'Buscá por nombre o nomenclatura y abrí la ficha para consultar sus características.',
+      'Salas':'Abrí la sala para consultar su ciclo y las tareas del día. Usá las flechas para cambiar la fecha.',
+      'Parámetros':'Elegí sala y fecha. Cargá las mediciones en las unidades indicadas y consultá el historial para verificar la lectura.'
+    });
+  }
+  return {Palestina:sections};
+}
+function validGuidePath(guides,path){
+  if(!path.length)return true;
+  const [site,section,topic]=path;
+  if(site==='Comando por voz')return path.length===1&&Boolean(guides.Palestina);
+  if(![2,3].includes(path.length)||!Object.hasOwn(guides,site)||!Object.hasOwn(guides[site],section))return false;
+  return path.length===2||Object.hasOwn(guides[site][section],topic);
+}
 function renderHelp(){
+  const guides=guidesForCurrentRole();
+  if(!validGuidePath(guides,helpPath))helpPath=[];
+  if(!Object.keys(guides).length){
+    $('screen-title').textContent='Ayuda';
+    app.innerHTML='<section class="panel">No hay guías disponibles para este perfil.</section>';
+    return;
+  }
   const medrano=state.site==='medrano';
   const [site,section,topic]=helpPath;
   const back=()=>{
@@ -4618,15 +4680,15 @@ function renderHelp(){
     app.insertAdjacentHTML('afterbegin','<button class="secondary" id="guide-back">← Ayuda</button>');
   }else{
     $('screen-title').textContent='Ayuda';
-    const sections=helpSections[site];
+    const sections=guides[site];
     const pages=sections?.[section];
     const choices=pages?Object.keys(pages):[];
     const button=label=>'<button type="button" class="medrano-stock-card" data-guide="'+escapeHtml(label)+'"><strong>'+escapeHtml(label)+'</strong></button>';
     const group=(name,labels)=>'<section class="panel"><h2>'+escapeHtml(name)+'</h2><div class="medrano-stock-grid">'+labels.map(button).join('')+'</div></section>';
-    const sites=medrano?['Medrano','Palestina']:['Palestina','Medrano'];
+    const sites=(medrano?['Medrano','Palestina']:['Palestina','Medrano']).filter(name=>guides[name]);
     const content=topic?'<section class="panel help-card"><h2>'+escapeHtml(topic)+'</h2><p>'+escapeHtml(pages[topic])+'</p></section>':
       section?group(site+' · '+section,choices):
-      button('Comando por voz')+sites.map(name=>group(name,Object.keys(helpSections[name]))).join('');
+      (guides.Palestina?button('Comando por voz'):'')+sites.map(name=>group(name,Object.keys(guides[name]))).join('');
     app.innerHTML='<button class="secondary" id="guide-back">← '+(topic?escapeHtml(section):section?'Ayuda':'Volver')+'</button>'+content;
     app.querySelectorAll('[data-guide]').forEach(b=>b.onclick=()=>{
       const label=b.dataset.guide;
@@ -4645,6 +4707,9 @@ function renderHelp(){
   };
 }
 function renderVoiceHelp(){
+  const sections=guidesForCurrentRole().Palestina;
+  if(!sections){helpPath=[];return renderHelp()}
+  const stock=Boolean(sections['Stock Palestina']),harvests=Boolean(sections.Cosechas);
   $('screen-title').textContent='Comando por voz';
   app.innerHTML=`
     <section class="panel help-hero help-hero-compact">
@@ -4658,19 +4723,19 @@ function renderVoiceHelp(){
       <article class="panel help-card help-card-quick"><h3>Consultas</h3><ul>
         <li>“¿Qué tareas quedaron pendientes?”</li>
         <li>“¿Cuándo se cosecha Flora 2?”</li>
-        <li>“¿Cuánto stock hay de GomuGomu?”</li>
-        <li>“¿Cuánto produjo Flora 1 ciclo 8?”</li>
+        ${stock?`<li>“¿Cuánto stock hay de GomuGomu?”</li>`:''}
+        ${harvests?`<li>“¿Cuánto produjo Flora 1 ciclo 8?”</li>`:''}
       </ul></article>
       <article class="panel help-card help-card-quick"><h3>Navegación</h3><ul>
         <li>“Abrir Calendario”</li>
-        <li>“Ir a Stock”</li>
+        ${stock?`<li>“Ir a Stock”</li>`:''}
         <li>“Ir a Flora 3”</li>
         <li>“Volver a hoy”</li>
       </ul></article>
       <article class="panel help-card help-card-quick"><h3>Acciones disponibles</h3><ul>
         <li>Desde Hoy o Calendario: “Agregar fumigación mañana en Flora 2”.</li><li>También podés completar: “Completar fumigación de Flora 2”. Reprogramar: “Reprogramar fumigación de Flora 2 para mañana”. Cancelar: “Cancelar fumigación de Flora 2”.</li>
         <li>Podés agregar responsables: “La hicieron Cone y Pata”.</li>
-        <li>En Cosechas: “Nueva cosecha de Flora 3 ciclo 10”; con el formulario abierto: “Gomu Gomu 850 gramos”. Después seleccioná el tamaño del lote.</li><li>En Stock: “Mover todo el stock de Flora 3 ciclo 9 a Medrano”; con la ventana abierta: “Gomu Gomu 850 gramos” o “Usar todo disponible”.</li><li>Nada se guarda hasta que confirmás.</li>
+        ${harvests?`<li>En Cosechas: “Nueva cosecha de Flora 3 ciclo 10”; con el formulario abierto: “Gomu Gomu 850 gramos”. Después seleccioná el tamaño del lote.</li>`:''}${stock?`<li>En Stock: “Mover todo el stock de Flora 3 ciclo 9 a Medrano”; con la ventana abierta: “Gomu Gomu 850 gramos” o “Usar todo disponible”.</li>`:''}<li>Nada se guarda hasta que confirmás.</li>
       </ul></article>
       <article class="panel help-card help-card-quick"><h3>Consejos</h3><ul>
         <li>Podés decir “Flora tres”, “Flora 3” o incluso si el teléfono escribe “Flora III”.</li>
@@ -4695,7 +4760,7 @@ function renderVoiceHelp(){
       <summary>Ver todos los comandos</summary>
       <div class="help-grid help-grid-expanded">
         <article class="help-card"><h3>Generales · navegación</h3><ul>
-          <li>“Abrir Hoy / Calendario / Croquis / Salas / Genéticas / Cosechas / Stock Palestina / Ayuda”</li>
+          <li>“Abrir Hoy / Calendario / Croquis / Salas / Genéticas${harvests?' / Cosechas':''}${stock?' / Stock Palestina':''} / Ayuda”</li>
           <li>“Ir a Flora 1 / 2 / 3” · “Mostrar Vege 1 / Vege 2 / Madres / Esquejes”</li>
           <li>“Ir a mañana” · “Día anterior” · “Volver a hoy”</li>
         </ul></article>
@@ -4714,12 +4779,12 @@ function renderVoiceHelp(){
         <article class="help-card"><h3>Salas · croquis</h3><ul>
           <li>Consulta: “¿Qué genética hay en la cama 4 de Flora 1?”</li><li>Consulta: “¿Cuántas plantas hay en Flora 2?”</li><li>Modificar desde Salas: “En Flora 2 cama 4 poner Mandarin”.</li><li>Modificar una planta: “En Flora 2 cama 4 planta 3 poner Gomu Gomu”.</li><li>Vaciar: “Vaciar cama 8 de Flora 3” · “Vaciar planta 3 de cama 8”.</li><li>Capacidad: “Poner 5 plantas en cama 3 de Flora 1”.</li><li>Los cambios se preparan y siempre requieren Guardar o Confirmar.</li>
         </ul></article>
-        <article class="help-card"><h3>Stock Palestina</h3><ul>
+        ${stock?`<article class="help-card"><h3>Stock Palestina</h3><ul>
           <li>“¿Cuánto stock total hay?”</li><li>“¿Cuánto stock hay de GomuGomu?”</li><li>“¿Cuánto queda del ciclo 9 de Flora 2?”</li><li>“¿Qué salidas hubo a Medrano?”</li><li>“¿Cuánto consumo interno hubo?”</li><li>“¿Qué movimientos hubo hoy?”</li><li>Preparar movimiento: “Mover todo el stock de Flora 3 ciclo 9 a Medrano”.</li><li>Con la ventana abierta: “Gomu Gomu 850 gramos” · “Todo de Mandarin” · “Quitar Sugar Cane” · “Usar todo disponible” · “Seleccionar todas”.</li><li>Los movimientos nunca se guardan por voz: revisá y tocá Guardar movimientos.</li>
-        </ul></article>
-        <article class="help-card"><h3>Cosechas</h3><ul>
+        </ul></article>`:''}
+        ${harvests?`<article class="help-card"><h3>Cosechas</h3><ul>
           <li>Consulta: “¿Cuánto produjo Flora 1 ciclo 8?”</li><li>Consulta: “¿Cuál fue la última cosecha de Flora 3?”</li><li>Cargar: “Nueva cosecha de Flora 3 ciclo 10”.</li><li>Con el formulario abierto, una pesada por frase: “Gomu Gomu 850 gramos” · “Mandarin 1 kilo 150”.</li><li>Seleccioná Grande, Mediano o Chico en cada genética antes de guardar.</li><li>Podés repetir la misma genética: cada frase agrega otra pesada y el total se suma solo si el tamaño coincide.</li><li>Correcciones: “Quitar última pesada/pasada” · “Corregir última pesada/pasada a 920 gramos”.</li><li>Opcional: “Meta 9 kilos” · “108 plantas”.</li><li>La cosecha nunca se guarda por voz: revisá y tocá Guardar.</li>
-        </ul></article>
+        </ul></article>`:''}
         <article class="help-card"><h3>Genéticas</h3><ul>
           <li>“¿Cuál es la nomenclatura de Mandarin Cookies?”</li><li>“¿Cuál es el linaje de GomuGomu?”</li><li>“¿Qué cannabinoides tiene GomuGomu?”</li><li>“¿Qué genéticas están activas?”</li><li>“¿Qué genéticas tienen CBD?”</li>
         </ul></article>
