@@ -21,7 +21,7 @@ test('las flores se agrupan por tamaño y no por genética',()=>{
 });
 
 test('la lista reúne productos de Laboratorio y Mostrador',()=>{
-  assert.match(app,/const catalog=state\.medranoProductCatalog\.map/);
+  assert.match(app,/const catalog=state\.medranoProductCatalog\.flatMap/);
   assert.match(app,/medrano_catalogo_productos/);
   assert.match(app,/Categoría[\s\S]*?Producto[\s\S]*?Tokens por unidad[\s\S]*?Equivalente/);
 });

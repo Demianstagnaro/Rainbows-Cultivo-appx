@@ -46,7 +46,7 @@ test('preparar un aceite de comanda crea y deja la producción en proceso en un 
 
 test('el precio de cada aceite es proporcional a los gramos de resina',()=>{
   assert.match(app,/const resinGrams=recipe\.presentacion_ml\/recipe\.concentracion/);
-  assert.match(app,/resinTokens\*resinGrams/);
+  assert.match(app,/rosin\*pct\+bho\*\(100-pct\)/);
   assert.match(app,/const concentration=\[\.\.\.parts\]\.reverse\(\)\.find/);
   assert.match(app,/return denominator>1\?/);
   assert.match(app,/Ratio de cannabinoides/);

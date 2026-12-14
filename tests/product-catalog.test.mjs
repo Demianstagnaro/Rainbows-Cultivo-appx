@@ -8,8 +8,8 @@ const app=read('app.js'),html=read('index.html'),sql=read('Rainbows_V3.25.1_cata
 test('el catálogo central existe y siempre incluye Rosin y Resina BHO',()=>{
   assert.match(sql,/create table if not exists public\.medrano_catalogo_productos/i);
   assert.match(sql,/values \('Rosin'\),\('Resina BHO'\)/i);
-  assert.match(app,/state\.medranoProductCatalog\.map/);
-  assert.match(app,/Rosin y Resina BHO comparten el precio por gramo/);
+  assert.match(app,/state\.medranoProductCatalog\.flatMap/);
+  assert.match(app,/Rosin y BHO tienen precios por gramo independientes/);
 });
 
 test('crear un catálogo no inventa stock y los stocks eligen productos del catálogo',()=>{
