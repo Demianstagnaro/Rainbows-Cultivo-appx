@@ -1225,3 +1225,5 @@ main:has(.parameter-matrix){max-width:1500px}
 .calendar-event.prune{color:#fdba74;background:#392819;border-color:#825535}
 .calendar-event.cut{color:#86efac;background:#183225;border-color:#437454}
 @media(max-width:700px){.calendar-event{font-size:.56rem;padding:1px 2px}.calendar .calendar-room-state+.calendar-room-state{margin-top:2px}}
+
+.calendar-event.trimming{color:#ddd6fe;background:#352555;border-color:#8264bc;overflow-wrap:anywhere}

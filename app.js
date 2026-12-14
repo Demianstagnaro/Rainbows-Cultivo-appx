@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.104';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.105';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.104';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.105';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.104';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.105';
 
-const APP_VERSION='3.26.104';
+const APP_VERSION='3.26.105';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -121,6 +121,10 @@ function calendarRoomState(room,date){
 function calendarRoomMarkup(room,date,dayTasks){
   const names=new Set(dayTasks.filter(t=>t.room===room.name&&!(t.continuationDay>1)).map(t=>t.task));
   const badges=[];
+  const trimming=room.type==='flora' && dayTasks.some(t=>
+    t.room==='Sala de trabajo' && t.task===`Trimming - ${room.name}`
+  );
+  if(trimming)badges.push(`<span class="calendar-event trimming" title="Sala de trabajo · ${room.name}">Trimming</span>`);
   if(names.has('Cosecha'))badges.push('<span class="calendar-room-harvest-badge">COSECHA</span>');
   for(const [task,label,style] of [['Poda bajos','Poda bajos','prune'],['Schwazzing','Poda S4','prune'],['Esquejes','Esquejes','cut']]){
     if(names.has(task))badges.push(`<span class="calendar-event ${style}" title="${task} · ${room.name}">${label}</span>`);
@@ -4400,7 +4404,7 @@ const helpSections={
     },
     Calendario:{
       'Consultar un día':'Cambiá de mes con las flechas y tocá la fecha para ver sus tareas. Volver a hoy te devuelve al mes actual.',
-      'Ciclos y eventos':'C identifica el ciclo y la semana indica el avance en la etapa. En Vege, el ciclo corresponde a la sala de destino. Tocá el día de una poda, corte de esquejes o cosecha para ver la sala.'
+      'Ciclos y eventos':'C identifica el ciclo y la semana indica el avance en la etapa. En Vege, el ciclo corresponde a la sala de destino. El cartel Trimming identifica la flora de origen. Abrí Sala de trabajo ese día para registrar la tarea. Tocá el día de una poda, corte de esquejes o cosecha para ver la sala.'
     },
     'Info cultivo':{
       'Próximas cosechas':'Buscá la sala y el ciclo para consultar la fecha prevista. El peso se registra en Cosechas.',
