@@ -8,7 +8,7 @@ function session(rol,activo=true){
   const compile=Function('state','app','$','escapeHtml','setupHelpVoiceSettings',
     source.slice(source.indexOf('function normalizeRole('),source.indexOf('function closeDialog('))+
     source.slice(source.indexOf('const helpSections='),source.indexOf('function renderToday('))+
-    ';return {guides:guidesForCurrentRole,open(...path){helpPath=path;renderHelp();return app.innerHTML},state}');
+    ';return {guides:guidesForCurrentRole,search:q=>searchGuides(guidesForCurrentRole(),q),open(...path){helpPath=path;renderHelp();return app.innerHTML},state}');
   return compile(state,app,()=>({}),String,()=>{});
 }
 test('Ayuda de Administración tiene ambas sedes y los temas exclusivos',()=>{
@@ -52,4 +52,23 @@ test('Vuelve al inicio si cambia el rol y deniega rutas inválidas e inactivos',
   for(const route of [path,['Medrano','Administración','Agregar productos'],['Comando por voz'],['__proto__','constructor'],['Medrano','Laboratorio','constructor']])assert.equal(ui.open(...route),ui.open());
   assert.doesNotMatch(session('desconocido').open(),/data-guide/);
   assert.doesNotMatch(session('administrador',false).open(...path),/data-guide|Pagos/);
+});
+test('Todas las guías tienen introducción, tres pasos y consejo por perfil',()=>{
+  for(const role of ['administrador','encargado_p','cultivo','medrano']){
+    const ui=session(role);
+    for(const [site,areas] of Object.entries(ui.guides()))
+      for(const [area,topics] of Object.entries(areas))
+        for(const [topic,text] of Object.entries(topics)){
+          assert.equal(text.split('\n').filter(Boolean).length,5,topic);
+          assert.equal(ui.open(site,area,topic).match(/<li>/g)?.length,3,topic);
+        }
+  }
+});
+test('El buscador reconoce tildes y respeta permisos de sede y tema',()=>{
+  assert.equal(session('cultivo').search('PARAMETROS')[0][2],'Parámetros');
+  assert.equal(session('medrano').search('control fisico').length,0);
+  assert.equal(session('medrano').search('sueldos').length,0);
+  assert.equal(session('cultivo').search('caja').length,0);
+  assert.equal(session('administrador').search('control fisico')[0][2],'Control físico');
+  assert.equal(session('encargado_p').search('pago semanal')[0][2],'Pagos');
 });
