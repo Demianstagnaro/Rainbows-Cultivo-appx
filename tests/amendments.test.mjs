@@ -40,3 +40,17 @@ test('las dosis semanales de Floración coinciden con la planilla actualizada',(
     assert.deepEqual(section.rows.find(row=>row[0]==='FRJ').slice(4),['-','-','-','2,5ml x L','5ml x L','-','-','-']);
   }
 });
+
+test('Enmiendas semanales de flora con cantidades por sala',()=>{
+  for(const [name,first,weekly] of [['Flora 1 y 2','11000g','5000g'],['Flora 3','5500g','2500g']]){
+    const fish=amendments[name].rows.find(row=>row[0]==='Harina de pescado');
+    assert.deepEqual(fish.slice(4),[first,...Array(5).fill(weekly),'-','-']);
+  }
+});
+
+test('La alfalfa queda solo en semanas 1 y 4 de floración',()=>{
+  for(const [name,dose] of [['Flora 1 y 2','4 L'],['Flora 3','2 L']]){
+    const row=amendments[name].rows.find(row=>row[0]==='Harina de alfalfa (top dress)');
+    assert.deepEqual(row.slice(4),[dose,'-','-',dose,'-','-','-','-']);
+  }
+});

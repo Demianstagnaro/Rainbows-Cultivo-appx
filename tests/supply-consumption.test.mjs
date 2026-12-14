@@ -21,7 +21,7 @@ test('precarga exactamente las dosis por sala y separa KNF',()=>{
  assert.equal(f12.find(x=>x.name==='Harina de pescado').quantity,4500);
  assert.equal(f12.find(x=>x.name==='Compost').quantity,105);
  assert.ok(!f12.some(x=>x.name==='FPJ'));
- assert.equal(recipeMaterials(recipes['Flora 3'],7).find(x=>x.name==='Harina de pescado').quantity,5500);
+ assert.equal(recipeMaterials(recipes['Flora 3'],4).find(x=>x.name==='Harina de pescado').quantity,5500);
  assert.equal(recipeMaterials(recipes.Madres,2).find(x=>x.name==='Bokashi').quantity,.375);
  assert.ok(!recipeMaterials(recipes.Veges,2).some(x=>x.name==='Harina de hueso'));
  const knf=recipeMaterials(recipes['Flora 1 y 2'],4,true,100);
@@ -60,8 +60,8 @@ test('Veges usa la receta completa al trasplantar y la misma reposición cada 10
 
 test('Bokashi usa la equivalencia 200 g = 0,5 L en todas las salas y descuenta stock en litros',()=>{
  const doses={
-  'Flora 1 y 2':[2.5,1,1],
-  'Flora 3':[1.25,.5,.5],
+  'Flora 1 y 2':[2.5,1,1,1,1,1,1],
+  'Flora 3':[1.25,.5,.5,.5,.5,.5,.5],
   Veges:[.5,.375],
   Madres:[.5,.375,.375]
  };

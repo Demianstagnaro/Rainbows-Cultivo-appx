@@ -182,3 +182,14 @@ test('al mover la cosecha de Flora 1 el aviso cambia de fecha solo en esa sala',
   assert.match(calendar.calendarRoomMarkup(room('Flora 1'),nueva,tareasNuevas),/>COSECHA</);
   assert.doesNotMatch(calendar.calendarRoomMarkup(room('Flora 3'),nueva,tareasNuevas),/>COSECHA</);
 });
+
+test('Floras tienen una enmienda al iniciar cada semana 1 a 6',()=>{
+  for(const name of ['Flora 1','Flora 2','Flora 3']){
+    const start=calendar.cycle(room(name),calendar.parse('2027-06-01')).fl;
+    for(let day=0;day<56;day++){
+      const date=calendar.add(start,day);
+      const tasks=calendar.routine(date).filter(t=>t.room===name && t.task==='Enmienda');
+      assert.equal(tasks.length,day<42 && day%7===0 ? 1 : 0,name+' '+calendar.ymd(date));
+    }
+  }
+});
