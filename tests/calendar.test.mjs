@@ -197,3 +197,14 @@ test('Floras tienen una enmienda al iniciar cada semana 1 a 6',()=>{
     }
   }
 });
+
+test('Trimming aparece por flora de origen en las fechas de Sala de trabajo',()=>{
+  const date=calendar.parse('2026-12-28');
+  const tasks=calendar.routine(date);
+  const count=(name,rows)=>calendar.calendarRoomMarkup(room(name),date,rows).split('>Trimming<').length-1;
+  for(const name of ['Flora 1','Flora 3'])assert.equal(count(name,tasks),1);
+  assert.equal(count('Flora 2',tasks),0);
+  const task={room:'Sala de trabajo',task:'Trimming - Flora 2',continuationDay:2};
+  assert.equal(count('Flora 2',[task,task]),1);
+  assert.equal(count('Flora 1',[task]),0);
+});
