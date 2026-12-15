@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.108';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.109';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.108';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.109';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.108';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.109';
 
-const APP_VERSION='3.26.108';
+const APP_VERSION='3.26.109';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -3051,22 +3051,73 @@ async function saveMedranoCredit(){
   const q=await registrarCajaConReintento('acreditar_tokens_paciente',{p_paciente:patient,p_tokens:tokens,p_medio:$('medrano-credit-method').value,p_detalle:$('medrano-credit-detail').value.trim()||null});
   if(q.error)throw q.error;closeDialog('medrano-credit-dialog');await refreshMedranoModules('cash','patients');
 }
+function readTokenPrice(raw){
+  const text=String(raw??'').trim();
+  if(!/^(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/.test(text))
+    throw new Error('Ingresá los tokens sin separador de miles y con hasta dos decimales. Por ejemplo, 3,25.');
+  const tokens=Number(text.replace(',','.'));
+  if(!Number.isSafeInteger(Math.round(tokens*100)))throw new Error('Revisá el importe.');
+  return tokens;
+}
+function tokenPriceKey(b){return b.dataset.tokenType+'/'+(b.dataset.tokenSize||b.dataset.tokenId)}
+function capturePriceDrafts(){
+  const drafts=new Map();
+  const table=app.querySelector('[data-price-owner]');
+  if(!table||table.dataset.priceOwner!==state.session?.user?.id)return drafts;
+  table.querySelectorAll('[data-save-token-price]').forEach(button=>{
+    const input=button.closest('tr').querySelector('[data-token-price]');
+    if(!input.disabled&&input.value!==input.defaultValue)drafts.set(tokenPriceKey(button),{raw:input.value,initial:input.defaultValue,focused:input===document.activeElement});
+  });
+  return drafts;
+}
 async function saveMedranoTokenPrice(button){
-  const input=button.closest('tr').querySelector('[data-token-price]'),tokens=Number(input.value);
-  if(!Number.isFinite(tokens)||tokens<0)throw new Error('Ingresá un valor de Tokens válido.');
-  const q=await db.rpc('guardar_precio_lista_medrano',{p_tipo:button.dataset.tokenType,p_id:button.dataset.tokenId||null,p_tamano:button.dataset.tokenSize||null,p_tokens:tokens});
-  if(q.error)throw q.error;
-  if(button.dataset.tokenType==='flores'){
-    const row=state.medranoFlowerPrices.find(item=>item.tamano===button.dataset.tokenSize);if(row)row.tokens_por_gramo=tokens;else state.medranoFlowerPrices.push({tamano:button.dataset.tokenSize,tokens_por_gramo:tokens});
-  }else if(button.dataset.tokenType==='resina'){
+  if(currentRole()!=='administrador')throw new Error('Solo un administrador puede cambiar precios.');
+  const tr=button.closest('tr'),input=tr.querySelector('[data-token-price]'),tokens=readTokenPrice(input.value);
+  const {tokenType:type,tokenId:id,tokenSize:size}=button.dataset;
+  const name=tr.querySelector('strong').textContent;
+  if(!tokens&&!confirm('¿Dejar '+name+' sin precio? No podrá usarse en nuevas comandas.'))return;
+  const search=app.querySelector('[data-stock-search]')?.value||'';
+  input.disabled=true;
+  try{
+    const q=await db.rpc('guardar_precio_lista_medrano',{p_tipo:type,p_id:id||null,p_tamano:size||null,p_tokens:tokens});
+    if(q.error)throw q.error;
     await refreshMedranoModules('catalog','orders','inventory');
-    return;
-  }else{
-    const row=state.medranoProductCatalog.find(item=>String(item.id)===String(button.dataset.tokenId));if(row)row.tokens_por_unidad=tokens;
+    const saved=type==='flores'?state.medranoFlowerPrices.find(p=>p.tamano===size)?.tokens_por_gramo:
+      state.medranoProductCatalog.find(p=>p.id===id)?.tokens_por_unidad;
+    if(saved==null||Number(saved)!==tokens)throw new Error('No se pudo verificar el nuevo precio de '+name+'. Actualizá la lista antes de intentar otra vez.');
+    const status=$('price-feedback');
+    if(status){
+      status.textContent=name+' · Guardado en '+formatTokens(tokens)+' ('+formatMoney(tokens*1000)+')';
+      const field=app.querySelector('[data-stock-search]');
+      if(field&&search){field.value=search;field.dispatchEvent(new Event('input'))}
+    }
+  }finally{input.disabled=false}
+}
+function bindPriceEditors(drafts){
+  const buttons=[...app.querySelectorAll('[data-save-token-price]')];
+  for(const button of buttons){
+    const input=button.closest('tr').querySelector('[data-token-price]');
+    const draft=drafts.get(tokenPriceKey(button));
+    if(draft&&draft.initial===input.defaultValue){
+      input.value=draft.raw;
+      if(draft.focused)input.focus({preventScroll:true});
+    }
+    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}};
+    button.onclick=async()=>{
+      button.disabled=true;
+      try{await saveMedranoTokenPrice(button)}
+      catch(e){alert(e.message||'No se pudo guardar el valor.')}
+      finally{button.disabled=false}
+    };
   }
-  const tableRow=button.closest('tr'),money=tableRow.querySelector('[data-token-money]');if(money){money.textContent=formatMoney(tokens*1000);money.dataset.sortValue=String(tokens*1000)}
-  input.closest('td').dataset.sortValue=String(tokens);
-  await refreshMedranoModules('catalog','orders','inventory');
+  app.querySelectorAll('[data-price-source]').forEach(link=>link.onclick=()=>{
+    const target=buttons.find(b=>b.dataset.tokenId===link.dataset.priceSource);
+    if(!target)return alert('La ficha de origen no está disponible. Actualizá la lista.');
+    const search=app.querySelector('[data-stock-search]');
+    if(search){search.value='';search.dispatchEvent(new Event('input'))}
+    const field=target.closest('tr').querySelector('[data-token-price]');
+    field.scrollIntoView({block:'center'});field.focus();field.select();
+  });
 }
 function openMedranoCatalogDialog(){
   $('medrano-catalog-category').value='aceites';
@@ -3086,9 +3137,11 @@ async function saveMedranoCatalogProduct(){
 function renderMedranoPriceList(medranoNav,bindModuleNav){
   $('screen-title').textContent='Lista de precios';
   if(!state.medranoPriceListReady){app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2></div></section><section class="panel error-panel"><strong>Falta actualizar el catálogo de productos.</strong><p>Aplicá la migración V3.25.1 en Supabase y luego tocá Reintentar.</p><button id="medrano-retry-load" class="primary compact-button" type="button">Reintentar</button></section>`;bindModuleNav();$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};bindMedranoLoadRetry();return}
+  const drafts=capturePriceDrafts();
   const prices=medranoTokenPriceRows(),editable=currentRole()==='administrador';
   app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2><p class="muted">Catálogo central · 1 Token = $1.000 · Rosin y BHO tienen precios por gramo independientes. Los productos nuevos elaborados aparecen automáticamente como “Sin precio” salvo que tengan cálculo automático. Los aceites se calculan por lote. Sin lote se muestran las dos referencias puras.</p></div>${editable?'<button id="medrano-catalog-add" class="primary compact-button" type="button">+ Agregar producto</button>':''}</section>
-  <section class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.parent?`<br>Precio de ${escapeHtml(state.medranoProductCatalog.find(c=>c.id===p.parent)?.nombre||'otra ficha')}`:''}${editable&&['cremas','capsulas'].includes(p.type)?`<br><button type="button" class="secondary compact-button" data-link-rate="${escapeHtml(p.id)}">${p.parent?'Cambiar vínculo':'Compartir precio'}</button>`:''}${editable&&p.lotId&&p.share==null?`<br><button type="button" class="secondary compact-button" data-oil-source="${escapeHtml(p.lotId)}">Indicar origen</button>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic||p.parent||!editable?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="number" min="0" step="0.01" value="${p.tokens}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span>':!editable||p.parent?'':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
+  <p id="price-feedback" role="status">${editable?'Ingresá los tokens con coma o punto y tocá Guardar en la misma fila.':'Solo Administración puede modificar los precios.'}</p>
+  <section data-price-owner="${escapeHtml(state.session?.user?.id||'')}" class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.parent?`<br>Precio de ${escapeHtml(state.medranoProductCatalog.find(c=>c.id===p.parent)?.nombre||'otra ficha')}`:''}${editable&&p.parent?`<br><button class="secondary compact-button" data-price-source="${escapeHtml(p.parent)}">Ir al precio principal</button>`:''}${editable&&['cremas' ,'capsulas'].includes(p.type)?`<br><button type="button" class="secondary compact-button" data-link-rate="${escapeHtml(p.id)}">${p.parent?'Cambiar vínculo':'Compartir precio'}</button>`:''}${editable&&p.lotId&&p.share==null?`<br><button type="button" class="secondary compact-button" data-oil-source="${escapeHtml(p.lotId)}">Indicar origen</button>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic||p.parent||!editable?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="text" inputmode="decimal" autocomplete="off" aria-label="Tokens de ${escapeHtml(p.name)}" value="${String(p.tokens).replace('.',',')}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span><br><small>Depende de Rosin y Resina BHO</small>':!editable||p.parent?'':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
   bindModuleNav();bindStockTableTools(app);$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};if(editable)$('medrano-catalog-add').onclick=openMedranoCatalogDialog;
   if(prices.some(p=>p.active&&!(p.tokens>0))){
     const search=app.querySelector('[data-stock-search]');
@@ -3112,7 +3165,7 @@ function renderMedranoPriceList(medranoNav,bindModuleNav){
     if(result.error)return alert(result.error.message);
     await refreshMedranoModules('catalog','orders','inventory');
   });
-  app.querySelectorAll('[data-save-token-price]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await saveMedranoTokenPrice(b)}catch(e){alert(e.message||'No se pudo guardar el valor.')}finally{b.disabled=false}});
+  bindPriceEditors(drafts);
 }
 function renderMedranoCaja(medranoNav,bindModuleNav){
   $('screen-title').textContent='Caja';
