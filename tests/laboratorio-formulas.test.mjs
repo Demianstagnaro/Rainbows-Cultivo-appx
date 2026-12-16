@@ -6,10 +6,10 @@ const body=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
 function form(rows){
   const values={'lab-production-type':'otra_produccion','lab-production-name':'Muestra','lab-production-unit':'unidades','other-family':'Nueva','other-expected':'3','lab-production-detail':'Ensayo'};
   const fields=Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value}]));
-  const calls=[],state={medranoLabMaterials:[]};
+  const calls=[],state={medranoLabMaterials:[],medranoLabItems:rows.map(r=>({id:r.id,cantidad:10,activo:true}))};
   const db={rpc:async(name,args)=>{calls.push({name,args});return {data:null}}};
   const run=Function('$','db','state','labProductionMaterialsValue','closeDialog','refreshMedranoModules',
-    body('async function saveLabProduction','function labProductionExpected')+body('async function finishLabProduction','function openMedranoLabJobDialog')+';return {saveLabProduction,finishLabProduction}');
+    body('function medranoReserved(','function medranoTotalReserved(')+body('async function saveLabProduction','function labProductionExpected')+body('async function finishLabProduction','function openMedranoLabJobDialog')+';return {saveLabProduction,finishLabProduction}');
   return {...run(id=>fields[id]||{},db,state,()=>rows,()=>{},()=>{}),calls,state,fields};
 }
 test('Otro preparado conserva unidad, familia, planificación y lotes',async()=>{

@@ -20,8 +20,8 @@ test('aceite final calcula aceites base, diluyente y goteros por receta',()=>{
   assert.match(app,/names\.map\(name=>/);
   assert.match(app,/perfil_cannabinoide===requiredProfile/);
   assert.match(app,/title:`Receta para \$\{draft\.count\} gotero[\s\S]*result:`\$\{draft\.count\} aceite[\s\S]*Los selectores muestran el stock disponible/);
-  assert.match(app,/stock disponible:.*ml/);
-  assert.match(app,/capacidad:.*ml · stock disponible:.*unidades/);
+  assert.match(app,/lab-final-oil-pure.*labMaterialLabel\(i\)/);
+  assert.match(app,/capacidad:.*ml · .*labMaterialLabel\(i\)/);
   assert.match(app,/String\(Number\(amounts\.get\(id\)\.toFixed\(6\)\)\)/);
   assert.doesNotMatch(app,/amounts\.get\(id\)\.toFixed\(3\)/);
   assert.doesNotMatch(app,/materials\.some\(m=>[^\n]*!m\.raw/);

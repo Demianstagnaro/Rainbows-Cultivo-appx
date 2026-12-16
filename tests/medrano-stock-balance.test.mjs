@@ -40,3 +40,34 @@ test('aceites conserva el desglose aun al mostrar productos finales',()=>{
   assert.match(app,/row\.cells\[5\]\.innerHTML=.*medranoAvailabilityHtml\(category\.key,item\.id,item\.cantidad/);
   assert.match(app,/disponible \$\{Number\(p\.qty-medranoTotalReserved/);
 });
+
+test('500 g físicos con 250 en cola, iniciados, cancelados y finalizados',()=>{
+  const ui=context(),s=ui.state;
+  const lot={id:'F1',categoria:'flores',nombre:'Prueba',cantidad:500,activo:true,unidad:'g'};
+  s.medranoLabItems=[lot];
+  const job={id:'A',produccion_controlada:true,estado:'pendiente'};
+  s.medranoLabJobs=[job];
+  s.medranoLabMaterials=[{trabajo_id:'A',stock_id:'F1',cantidad:250}];
+  for(const status of ['pendiente','en_proceso']){
+    job.estado=status;
+    assert.equal(ui.labMaterialLabel(lot),'Disponible: 250 g · Reservado: 250 g');
+    assert.match(ui.balance('flores','F1',500,'g'),/Reservado: 250 g.*Disponible: 250 g/);
+    assert.throws(()=>ui.validateLabMaterials([{id:'F1',cantidad:250.001}]),/insuficiente/);
+    ui.validateLabMaterials([{id:'F1',cantidad:250}]);
+  }
+  job.estado='cancelado';
+  assert.equal(ui.labMaterialBalance(lot).available,500);
+  job.estado='finalizado';lot.cantidad=250;
+  assert.equal(ui.labMaterialBalance(lot).available,250);
+  assert.equal(ui.labMaterialBalance(lot).reserved,0);
+});
+test('edición excluye solo la reserva propia y mantiene pedidos y otros trabajos',()=>{
+  const ui=context(),s=ui.state;
+  const item={id:'aceite',categoria:'aceites',cantidad:100,unidad:'ml'};
+  s.medranoLabJobs.push({id:'nuevo',estado:'pendiente',produccion_controlada:true});
+  s.medranoLabMaterials.push({trabajo_id:'nuevo',stock_id:'aceite',cantidad:40});
+  assert.equal(ui.labMaterialBalance(item).available,25);
+  s.editMedranoLabJob={id:'nuevo'};
+  assert.equal(ui.labMaterialBalance(item).available,65);
+  assert.equal(ui.totalReserved('aceites','aceite'),75);
+});

@@ -9,13 +9,13 @@ const sql=read('Rainbows_V3.25.8_stock_al_iniciar_produccion.sql');
 
 test('la app valida stock y reservas antes de iniciar producción',()=>{
   assert.match(app,/function medranoLabProductionStockIssue\(job\)/);
-  assert.match(app,/other\.estado==='en_proceso'/);
+  assert.match(app,/labMaterialBalance\(stock,job.id\)/);
   assert.match(app,/status==='en_proceso'&&job\.produccion_controlada/);
   assert.match(app,/stock insuficiente de “\$\{material\.nombre\}”/);
 });
 
 test('el aviso calcula el stock libre descontando otros trabajos iniciados',()=>{
-  const code=app.slice(app.indexOf('function medranoLabProductionStockIssue('),app.indexOf('async function changeMedranoLabJobStatus('));
+  const code=app.slice(app.indexOf('function medranoReserved('),app.indexOf('function medranoTotalReserved('))+app.slice(app.indexOf('function medranoLabProductionStockIssue('),app.indexOf('async function changeMedranoLabJobStatus('));
   const state={
     medranoLabItems:[{id:'flores',categoria:'flores',nombre:'MC',cantidad:100,unidad:'g',activo:true}],
     medranoLabJobs:[{id:'actual',produccion_controlada:true,estado:'pendiente'},{id:'otro',produccion_controlada:true,estado:'en_proceso'}],

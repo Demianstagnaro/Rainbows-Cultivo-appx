@@ -7,11 +7,11 @@ const read=file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
 const app=read('app.js'),sql=read('Rainbows_V3.23.0_produccion_laboratorio.sql'),html=read('index.html');
 
 test('la extracción toma un lote de flores y muestra materias primas y retorno por separado',()=>{
-  const code=app.slice(app.indexOf('const medranoJobTypes='),app.indexOf('function renderMedrano(){'));
+  const code=app.slice(app.indexOf('function medranoReserved('),app.indexOf('function medranoTotalReserved('))+app.slice(app.indexOf('const medranoJobTypes='),app.indexOf('function renderMedrano(){'));
   const state={medranoLabItems:[{id:'lote',categoria:'flores',nombre:'MC',lote:'F1C9',cantidad:100,unidad:'g',activo:true}],medranoLabMaterials:[{trabajo_id:'trabajo',categoria:'flores',nombre:'MC',cantidad:100,unidad:'g'}],perfiles:[]};
   const context={state,escapeHtml:x=>String(x).replaceAll('<','&lt;').replaceAll('>','&gt;'),canManageMedrano:()=>false,medranoLabCategoryName:x=>x,parse:x=>new Date(`${x}T12:00:00Z`),Date};
   vm.runInNewContext(`${code}\nglobalThis.renderRow=medranoLabJobRows;globalThis.materialRow=labProductionMaterialRow;`,context);
-  assert.match(context.materialRow('flores'),/MC · F1C9 \(100 g\)/);
+  assert.match(context.materialRow('flores'),/MC · F1C9 · Disponible: 100 g/);
   const row=context.renderRow([{id:'trabajo',tipo:'resina',producto:'Resina MC',estado:'finalizado',produccion_controlada:true,resultado_metadata:{resultado_esperado:22,resultado_esperado_unidad:'g'},resultado_cantidad:20,resultado_unidad:'g'}]);
   assert.match(row,/MC · 100 g/);
   assert.match(row,/Resultado esperado[\s\S]*22 g/);
@@ -44,7 +44,7 @@ test('la producción exige cierre transaccional y bloquea reapertura tras afecta
 });
 
 test('si falta solo la migración nueva, Dispensario y comandas existentes siguen habilitados',async()=>{
-  const code=app.slice(app.indexOf('function applyMedranoOrderRows('),app.indexOf('\nasync function refreshMedranoModules('));
+  const code=app.slice(app.indexOf('function medranoReserved('),app.indexOf('function medranoTotalReserved('))+app.slice(app.indexOf('function applyMedranoOrderRows('),app.indexOf('\nasync function refreshMedranoModules('));
   const state={site:'medrano',session:{user:{id:'admin'}},perfiles:[]};
   const query={select(){return this},eq(){return this},order(){return this},maybeSingle(){return Promise.resolve({data:{id:'admin',rol:'administrador',activo:true},error:null})},then(resolve){return Promise.resolve({data:[],error:null}).then(resolve)}};
   const context={state,db:{from(){return Object.create(query)},rpc(){return Promise.resolve({data:[],error:null})}},
@@ -61,7 +61,7 @@ test('si falta solo la migración nueva, Dispensario y comandas existentes sigue
 });
 
 test('una respuesta momentánea de tabla no encontrada se reintenta y conserva el stock',async()=>{
-  const code=app.slice(app.indexOf('async function loadMedranoStockTable('),app.indexOf('async function load(){'));
+  const code=app.slice(app.indexOf('function medranoReserved('),app.indexOf('function medranoTotalReserved('))+app.slice(app.indexOf('async function loadMedranoStockTable('),app.indexOf('async function load(){'));
   let reads=0;
   const context={canAccessMedrano:()=>true,setTimeout:callback=>callback(),Promise,
     db:{from:()=>({select(){return this},order(){return this},range(offset){reads++;return Promise.resolve(reads===1?{error:{code:'PGRST205',message:'Schema cache'}}:{data:offset?[]:[{id:'stock'}],error:null})}})}};
@@ -73,7 +73,7 @@ test('una respuesta momentánea de tabla no encontrada se reintenta y conserva e
 });
 
 test('la carga de materiales usa su clave compuesta y no una columna id inexistente',async()=>{
-  const code=app.slice(app.indexOf('async function loadMedranoStockTable('),app.indexOf('async function load(){'));
+  const code=app.slice(app.indexOf('function medranoReserved('),app.indexOf('function medranoTotalReserved('))+app.slice(app.indexOf('async function loadMedranoStockTable('),app.indexOf('async function load(){'));
   const orders=[];
   const context={canAccessMedrano:()=>true,Promise,
     db:{from:()=>({select(){return this},order(column){orders.push(column);return this},range(offset){
