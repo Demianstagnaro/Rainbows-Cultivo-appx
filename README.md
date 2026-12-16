@@ -1,3 +1,19 @@
+## v3.26.86
+
+Asistencias y sueldos admite trabajos Por producción con descripción, unidades y valor por unidad. Permite varios trabajos por día, cargos adicionales o conversión de una jornada sin duplicar el importe. Se integra a totales, pagos e historial. Requiere `Palestina_V32684_sueldos_por_produccion.sql`. Ver `INSTRUCCIONES_V32684.md`.
+
+## v3.26.83
+
+Croquis de Vege 1 y Vege 2: opción para completar las macetas vacías de una bandeja con la genética elegida. Guardado atómico, conserva las otras macetas ocupadas. Incluye Vege 1 con 12 bandejas. Ejecutar `Palestina_V32683_completar_bandejas.sql`. Ver `INSTRUCCIONES_V32683.md`.
+
+## v3.26.82
+
+Vege 1 tiene 12 bandejas de 9 plantas (108 posiciones). Croquis, capacidad y validación de base de datos actualizados; Vege 2 conserva 11 bandejas. Ejecutar `Palestina_V32682_vege1_12_bandejas.sql`. Ver `INSTRUCCIONES_V32682.md`.
+
+## v3.26.81
+
+Norma aparece al final de la planilla de asistencias y de los desplegables de esa sección. Se conserva el orden de los demás empleados. No requiere SQL. Ver `INSTRUCCIONES_V32681.md`.
+
 ## v3.26.80
 
 Norma se incorpora a la planilla con sueldo mensual configurable. El sueldo se registra una sola vez por mes en el día 1 y admite pagos parciales en efectivo. Se conservan empleados y registros anteriores. Requiere `Palestina_V32680_norma_mensual.sql`. Ver `INSTRUCCIONES_V32680.md`.
@@ -61,7 +77,7 @@ Aplicación compartida de gestión de cultivo y sede Medrano, con Supabase.
 - Croquis, camas y plantas compartidos.
 - Actualización con Supabase Realtime.
 
-La versión actual es V3.26.80. El registro público permanece deshabilitado. Los administradores pueden invitar usuarios desde Config luego de instalar la función protegida descrita en `INSTALACION_ALTAS_USUARIOS.md`.
+La versión actual es V3.26.86. El registro público permanece deshabilitado. Los administradores pueden invitar usuarios desde Config luego de instalar la función protegida descrita en `INSTALACION_ALTAS_USUARIOS.md`.
 
 ## V3.26.60 — Tabla de parámetros compacta
 
@@ -1986,3 +2002,6 @@ Registro de pacientes con alta/edición, orden por columnas y búsqueda instant�
 - `Mostrador` permite agregar productos, actualizar cantidades y sacar productos de la lista sin borrar sus datos.
 - Carga inicialmente Papelitos, Armadores y Picadores.
 - Requiere aplicar `Rainbows_V3.18.7_stock_mostrador.sql`.
+
+
+Versión 3.26.86: resumen automático de pagos de Palestina. Instalación y SQL: INSTRUCCIONES_V32686.md.
