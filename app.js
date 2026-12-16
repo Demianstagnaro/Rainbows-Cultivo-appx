@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.111';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.80';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.111';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.80';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.111';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.80';
 
-const APP_VERSION='3.26.111';
+const APP_VERSION='3.26.80';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -23,14 +23,14 @@ Object.assign(state,{medranoDispensaryProducts:[],medranoLabDispMovements:[],med
 Object.assign(state,{medranoStockHistoryScope:null});
 Object.assign(state,{medranoLabJobs:[],medranoLabJobEvents:[],medranoLabMaterials:[],medranoLabJobsReady:false,medranoProductionReady:false,editMedranoLabJob:null});
 Object.assign(state,{pendingLabOrderItem:null});
-Object.assign(state,{medranoMultiOrders:[],medranoMultiItems:[],medranoMultiReady:false,editMedranoMultiOrder:null,medranoCreateAttempt:null});
+Object.assign(state,{medranoMultiOrders:[],medranoMultiItems:[],medranoMultiReady:false,editMedranoMultiOrder:null});
 Object.assign(state,{medranoCajaMovements:[],medranoTokenMovements:[],medranoCashClosings:[],medranoCajaBaseReady:false,medranoCashClosingReady:false,medranoCajaReady:false,pendingMedranoPayment:null});
 Object.assign(state,{medranoDateHistory:{}});
 Object.assign(state,{medranoDashboardPeriod:'month',medranoDashboardMonth:''});
 Object.assign(state,{medranoIntegrity:{loaded:false,loading:false,issues:[],error:null,checkedAt:null}});
 Object.assign(state,{medranoStockControl:{loaded:false,loading:false,rows:[],error:null,checkedAt:null}});
 Object.assign(state,{medranoTodayControlsLoading:false});
-Object.assign(state,{medranoPhysicalControls:[],medranoPhysicalControlItems:[],medranoPhysicalControlReady:false,medranoPhysicalControlLoading:false,medranoPhysicalControlError:null,medranoPhysicalControlFilter:'criticos',medranoPhysicalControlSector:'todos'});
+Object.assign(state,{medranoPhysicalControls:[],medranoPhysicalControlItems:[],medranoPhysicalControlReady:false,medranoPhysicalControlLoading:false,medranoPhysicalControlError:null,medranoPhysicalControlFilter:'criticos'});
 Object.assign(state,{cultivationParameters:[],cultivationMeasurements:[],cultivationParametersReady:false,cultivationParametersLoading:false,cultivationParametersError:null,cultivationParameterMonth:ymd(new Date()).slice(0,7),cultivationParameterRoom:'todas',editCultivationParameter:null});
 function today(){const d=new Date();d.setHours(0,0,0,0);return d}function sd(d){const x=new Date(d);x.setHours(0,0,0,0);return x}function add(d,n){const x=new Date(d);x.setDate(x.getDate()+n);x.setHours(0,0,0,0);return x}function diff(a,b){return Math.round((sd(a)-sd(b))/86400000)}function parse(s){const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}function ymd(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}function same(a,b){return ymd(a)===ymd(b)}function shortRoomDate(d){const wd=d.toLocaleDateString('es-AR',{weekday:'short'}).replace('.','');const cap=wd.charAt(0).toUpperCase()+wd.slice(1);return `${cap} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`}
 function nice(d){return d.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}function monthName(d){return d.toLocaleDateString('es-AR',{month:'long',year:'numeric'})}function dow(d){return['domingo','lunes','martes','miercoles','jueves','viernes','sabado'][d.getDay()]}function rr(n){return rules.find(r=>r.name===n)}function sr(n){return state.salas.find(r=>r.nombre===n)}
@@ -118,36 +118,17 @@ function calendarRoomState(room,date){
   }
   return `${room.name.replace('Flora ','F')}: C${cycleNumber(room,date)} · ${compactCycleLabel(room,date)}`;
 }
-function calendarRoomMarkup(room,date,dayTasks){
-  const names=new Set(dayTasks.filter(t=>t.room===room.name&&!(t.continuationDay>1)).map(t=>t.task));
-  const badges=[];
-  const trimming=room.type==='flora' && dayTasks.some(t=>
-    t.room==='Sala de trabajo' && t.task===`Trimming - ${room.name}`
-  );
-  if(trimming)badges.push(`<span class="calendar-event trimming" title="Sala de trabajo · ${room.name}">Trimming</span>`);
-  if(names.has('Cosecha'))badges.push('<span class="calendar-room-harvest-badge">COSECHA</span>');
-  for(const [task,label,style] of [['Poda bajos','Poda bajos','prune'],['Schwazzing','Poda S4','prune'],['Esquejes','Esquejes','cut']]){
-    if(names.has(task))badges.push(`<span class="calendar-event ${style}" title="${task} · ${room.name}">${label}</span>`);
-  }
-  return `<span class="calendar-room-state"><span>${calendarRoomState(room,date)}</span>${badges.join('')}</span>`;
-}
 function upcomingHarvestDates(r,from=today(),count=10){
   if(r?.type!=='flora'||count<=0)return[];
   const base=add(parse(r.floraStart),56),periods=Math.max(0,Math.ceil(diff(from,base)/77)),first=add(base,periods*77);
   return Array.from({length:count},(_,index)=>add(first,index*77));
 }
-function routine(date){const out=[],day=dow(date),push=(room,name,detail,keyName=name)=>{const keyRoom=room==='Vege 1'?'Veges':room;out.push({id:`${ymd(date)}|${keyRoom}|${keyName}`,key:`${ymd(date)}|${keyRoom}|${keyName}`,date:ymd(date),room,task:name,detail,type:'rutina',custom:false})};for(const r of rules){const c=r.type==='esquejes'?{cut:cut(date)}:cycle(r,date);if(r.type==='vege'&&!vegesOccupied(date))continue;if(!['esquejes','trabajo'].includes(r.type)&&!(r.name==='Flora 1'&&r.automaticIrrigation))push(r.name,'Riego','');if(r.type==='esquejes'&&c.cut.active)push(r.name,'Mantenimiento',c.cut.label);if(r.name==='Flora 1'){if(transplant(r,date))push(r.name,'Calibrar riego','');if(startWeek(r,date,1))push(r.name,'Calibrar riego','');if(startWeek(r,date,7))push(r.name,'Calibrar riego','')}if(['lunes','miercoles','viernes'].includes(day)){if(['vege','madres'].includes(r.type))push(r.name,'Fumigacion',day==='miercoles'?'ABA + OIL + Nissorun':'ABA + OIL');if(r.type==='flora'&&(c.stage==='vege'||(c.stage==='flora'&&c.week<=3)))push(r.name,'Fumigacion',day==='miercoles'?'ABA + OIL + Nissorun':'ABA + OIL')}if(day==='jueves'){if(['vege','madres'].includes(r.type))push(r.name,'KNF','');if(r.type==='flora'&&(c.stage==='vege'||(c.stage==='flora'&&c.week<=6)))push(r.name,'KNF','')}if(r.type==='flora'){if(transplant(r,date)){push(r.name,'Enmienda','');push(r.name,'Trasplante','')}
-  const weeklyPlan=ymd(date)>='2026-12-14';
-  const amendmentWeek=weeklyPlan ? c.week>=1 && c.week<=6 : c.week===1 || c.week===4;
-  if(amendmentWeek && startWeek(r,date,c.week))push(r.name,'Enmienda','');
-  if(startWeek(r,date,1))push(r.name,'Inicio flora','');
-  if(same(date,add(c.fl,-1))){push(r.name,'Esquejes','');push(r.name,'Poda bajos','')}if(startWeek(r,date,4))push(r.name,'Schwazzing','');if(same(date,add(c.tr,1)))push(r.name,'Redes','');if(harvest(r,date))push(r.name,'Cosecha','')}
+function routine(date){const out=[],day=dow(date),push=(room,name,detail,keyName=name)=>{const keyRoom=room==='Vege 1'?'Veges':room;out.push({id:`${ymd(date)}|${keyRoom}|${keyName}`,key:`${ymd(date)}|${keyRoom}|${keyName}`,date:ymd(date),room,task:name,detail,type:'rutina',custom:false})};for(const r of rules){const c=r.type==='esquejes'?{cut:cut(date)}:cycle(r,date);if(r.type==='vege'&&!vegesOccupied(date))continue;if(!['esquejes','trabajo'].includes(r.type)&&!(r.name==='Flora 1'&&r.automaticIrrigation))push(r.name,'Riego','');if(r.type==='esquejes'&&c.cut.active)push(r.name,'Mantenimiento',c.cut.label);if(r.name==='Flora 1'){if(transplant(r,date))push(r.name,'Calibrar riego','');if(startWeek(r,date,1))push(r.name,'Calibrar riego','');if(startWeek(r,date,7))push(r.name,'Calibrar riego','')}if(['lunes','miercoles','viernes'].includes(day)){if(['vege','madres'].includes(r.type))push(r.name,'Fumigacion',day==='miercoles'?'ABA + OIL + Nissorun':'ABA + OIL');if(r.type==='flora'&&(c.stage==='vege'||(c.stage==='flora'&&c.week<=3)))push(r.name,'Fumigacion',day==='miercoles'?'ABA + OIL + Nissorun':'ABA + OIL')}if(day==='jueves'){if(['vege','madres'].includes(r.type))push(r.name,'KNF','');if(r.type==='flora'&&(c.stage==='vege'||(c.stage==='flora'&&c.week<=6)))push(r.name,'KNF','')}if(r.type==='flora'){if(transplant(r,date)){push(r.name,'Enmienda','');push(r.name,'Trasplante','')}if(startWeek(r,date,1)){push(r.name,'Enmienda','');push(r.name,'Inicio flora','')}if(startWeek(r,date,4))push(r.name,'Enmienda','');if(same(date,add(c.fl,-1))){push(r.name,'Esquejes','');push(r.name,'Poda bajos','')}if(startWeek(r,date,4))push(r.name,'Schwazzing','');if(same(date,add(c.tr,1)))push(r.name,'Redes','');if(harvest(r,date))push(r.name,'Cosecha','')}
 if(r.type==='vege'){
   if(cloneTransfer(date))push(r.name,'Trasplante',`Esquejes → ${r.name} · Enmienda completa`);
   if(ymd(date)>='2026-11-16'){
     const current=vegeCalendarCycle(date),daysSinceEntry=current?diff(date,current.entry):0;
-    const interval=ymd(date)>='2026-12-14'?7:10;
-    if(daysSinceEntry>0&&daysSinceEntry%interval===0)push(r.name,'Enmienda',`${daysSinceEntry/interval}ª aplicación · ${daysSinceEntry} días desde ingreso · Cada ${interval} días`);
+    if(daysSinceEntry>0&&daysSinceEntry%10===0)push(r.name,'Enmienda',`${daysSinceEntry/10}ª aplicación · ${daysSinceEntry} días desde ingreso · Cada 10 días`);
   }else{
     // Conserva el cronograma histórico anterior al cambio.
     if(cloneTransfer(add(date,-14)))push(r.name,'Enmienda','1ª aplicación · 14 días desde ingreso');
@@ -273,12 +254,9 @@ function actor(t){const r=real(t);if(!r?.registrada_por)return'';const p=state.p
 async function ensure(t){
   if(t.db?.id)return t.db;
   const payload={clave_externa:t.key,sala_id:requiredRoomId(t.room),fecha:t.date,nombre:t.task,detalle:cleanContinuationDetail(t.detail),tipo:'rutina',estado:'pendiente'};
-  const q=await db.from('tareas').upsert(payload,{onConflict:'clave_externa',ignoreDuplicates:true}).select().maybeSingle();
+  const q=await db.from('tareas').upsert(payload,{onConflict:'clave_externa'}).select().single();
   if(q.error)throw q.error;
-  if(q.data)return q.data;
-  const existing=await db.from('tareas').select('*').eq('clave_externa',t.key).single();
-  if(existing.error)throw existing.error;
-  return existing.data;
+  return q.data;
 }
 async function complete(t,ids,continueTomorrow=false){
   if(isSupplyApplicationTask(t)&&!real(t))throw new Error('Confirmá esta tarea desde la ventana de aplicación de insumos.');
@@ -287,7 +265,16 @@ async function complete(t,ids,continueTomorrow=false){
   const storedDetail=isContinuable(t)&&continueTomorrow
     ? `${baseDetail}${baseDetail?' · ':''}${CONTINUE_MARKER}`
     : baseDetail;
-  await saveTaskState(row.id,false,true,storedDetail,ids);
+  const update=await db.from('tareas').update({estado:'realizada',detalle:storedDetail}).eq('id',row.id);
+  if(update.error)throw update.error;
+  const q=await db.from('realizaciones_tarea').upsert({tarea_id:row.id,realizada_at:new Date().toISOString(),registrada_por:state.session.user.id},{onConflict:'tarea_id'}).select().single();
+  if(q.error)throw q.error;
+  await db.from('realizacion_empleados').delete().eq('realizacion_id',q.data.id);
+  if(ids.length){
+    const j=await db.from('realizacion_empleados').insert(ids.map(id=>({realizacion_id:q.data.id,empleado_id:id})));
+    if(j.error)throw j.error;
+  }
+  await refresh();
 }
 async function undo(t){
   if(isSupplyApplicationTask(t)){
@@ -297,7 +284,11 @@ async function undo(t){
     await refresh();return;
   }
   const row=t.db||await ensure(t);
-  await saveTaskState(row.id,false,false,cleanContinuationDetail(row.detalle||t.detail),[]);
+  const realization=directRealByTaskId(row.id);
+  if(realization)await db.from('realizaciones_tarea').delete().eq('id',realization.id);
+  const update=await db.from('tareas').update({estado:'pendiente',detalle:cleanContinuationDetail(row.detalle||t.detail)}).eq('id',row.id);
+  if(update.error)throw update.error;
+  await refresh();
 }
 async function loadMedranoCounterItems(allowed){
   if(!allowed)return {data:[],error:null};
@@ -307,10 +298,6 @@ async function loadMedranoCounterItems(allowed){
 }
 async function loadMedranoStockTable(table,maxRows=Infinity){
   if(!canAccessMedrano())return {data:[],error:null,missing:true,issue:{table,code:'SIN_ACCESO'}};
-  if(table==='medrano_caja_movimientos'){
-    const snapshot=await db.rpc('movimientos_caja_v94');
-    return {...snapshot,complete:!snapshot.error};
-  }
   const rows=[];
   // Los materiales de producción tienen clave compuesta (trabajo_id, stock_id), sin id.
   const sortColumns=table==='medrano_laboratorio_trabajos_materiales'?['trabajo_id','stock_id']:['id'];
@@ -319,7 +306,7 @@ async function loadMedranoStockTable(table,maxRows=Infinity){
     for(const column of sortColumns)query=query.order(column);
     return query.range(offset,offset+pageSize-1);
   };
-  for(let offset=0;;offset=rows.length){
+  for(let offset=0;;offset+=1000){
     const pageSize=Math.min(1000,maxRows-offset);
     if(pageSize<=0)return {data:rows,error:null,complete:false};
     let q=await queryPage(offset,pageSize);
@@ -330,34 +317,10 @@ async function loadMedranoStockTable(table,maxRows=Infinity){
     if(['42P01','PGRST205'].includes(q.error?.code))return {data:[],error:null,missing:true,issue:{table,code:q.error.code,message:q.error.message||''}};
     if(q.error)return q;
     rows.push(...(q.data||[]));
-    if(!q.data?.length)return {data:rows,error:null,complete:true};
-    if(rows.length>=maxRows){
-      const materials=table==='medrano_laboratorio_trabajos_materiales';
-      if(materials||table==='medrano_laboratorio_trabajos'){
-        const key=r=>materials?r.trabajo_id+'/'+r.stock_id:r.id;
-        const seen=new Set(rows.map(key));
-        const active=await loadAllRows(()=>materials
-          ?db.from(table).select('*,medrano_laboratorio_trabajos!inner(estado)').in('medrano_laboratorio_trabajos.estado',['pendiente','en_proceso'])
-          :db.from(table).select('*').in('estado',['pendiente','en_proceso']),sortColumns);
-        if(active.error)return active;
-        for(const row of active.data)if(!seen.has(key(row)))rows.push(row);
-      }
-      return {data:rows,error:null,complete:false};
-    }
+    if((q.data||[]).length<pageSize)return {data:rows,error:null,complete:true};
+    if(rows.length>=maxRows)return {data:rows,error:null,complete:false};
   }
 }
-async function loadAllRows(buildQuery,sortColumns=['id']){
-  const rows=[];
-  for(;;){
-    let query=buildQuery();
-    for(const column of sortColumns)query=query.order(column);
-    const result=await query.range(rows.length, rows.length+999);
-    if(result.error)return result;
-    if(!result.data?.length)return {data:rows,error:null};
-    rows.push(...result.data);
-  }
-}
-
 function applyMedranoOrderRows(legacyOrders,multiOrders,multiItems){
   state.medranoMultiOrders=multiOrders||[];
   state.medranoMultiItems=multiItems||[];
@@ -385,32 +348,34 @@ async function load(){
   const empty=()=>Promise.resolve({data:[],error:null});
   const medranoPage=state.site==='medrano'&&canAccessMedrano();
   const palestinaPage=!medranoPage;
+  const dashboardPage=state.medranoView==='dashboard'&&admin;
+  const orderHistoryPage=dashboardPage||state.medranoView==='administracion-pacientes-historial'||String(state.medranoView||'').startsWith('administracion-comandas-historial')||state.medranoView==='administracion-comandas-eliminadas'||state.medranoView==='dispensario-historial';
   const laboratoryHistoryPage=state.medranoView==='laboratorio-historial';
   const dispensaryHistoryPage=state.medranoView==='dispensario-historial';
   const cashPage=String(state.medranoView||'').startsWith('administracion-caja');
   const qs=await Promise.all([
     palestinaPage?db.from('salas').select('*'):empty(),
     palestinaPage?db.from('camas').select('*'):empty(),
-    palestinaPage?loadAllRows(()=>db.from('plantas').select('*')):empty(),
+    palestinaPage?db.from('plantas').select('*'):empty(),
     db.from('geneticas').select('*').order('nombre'),
-    palestinaManager&&palestinaPage?loadAllRows(()=>db.from('cosechas').select('*').order('fecha',{ascending:false})):empty(),
-    palestinaManager&&palestinaPage?loadAllRows(()=>db.from('cosecha_geneticas').select('*')):empty(),
-    stockAccess&&palestinaPage?loadAllRows(()=>db.from('stock_ciclos').select('*').order('sala').order('ciclo',{ascending:false})):empty(),
-    stockAccess&&palestinaPage?loadAllRows(()=>db.from('stock_existencias').select('*').order('orden')):empty(),
-    stockAccess&&palestinaPage?loadAllRows(()=>db.from('stock_movimientos').select('*').order('fecha',{ascending:false}).order('created_at',{ascending:false})):empty(),
-    medranoPage?loadAllRows(()=>db.from('medrano_dispensario_lotes').select('*').order('fecha_ingreso',{ascending:false}).order('created_at',{ascending:false})):empty(),
+    palestinaManager&&palestinaPage?db.from('cosechas').select('*').order('fecha',{ascending:false}):empty(),
+    palestinaManager&&palestinaPage?db.from('cosecha_geneticas').select('*'):empty(),
+    stockAccess&&palestinaPage?db.from('stock_ciclos').select('*').order('sala').order('ciclo',{ascending:false}):empty(),
+    stockAccess&&palestinaPage?db.from('stock_existencias').select('*').order('orden'):empty(),
+    stockAccess&&palestinaPage?db.from('stock_movimientos').select('*').order('fecha',{ascending:false}).order('created_at',{ascending:false}):empty(),
+    medranoPage?db.from('medrano_dispensario_lotes').select('*').order('fecha_ingreso',{ascending:false}).order('created_at',{ascending:false}):empty(),
     loadMedranoCounterItems(medranoPage),
-    medranoPage?loadAllRows(()=>db.from('medrano_pacientes').select('*').order('apellido').order('nombre')):empty(),
-    medranoPage?loadMedranoStockTable('medrano_comandas'):empty(),
+    medranoPage?db.from('medrano_pacientes').select('*').order('apellido').order('nombre'):empty(),
+    medranoPage?loadMedranoStockTable('medrano_comandas',orderHistoryPage?Infinity:1000):empty(),
     (stockAccess||canAccessMedrano())?db.from('stock_transferencias').select('*').order('created_at',{ascending:false}):empty(),
     (stockAccess||canAccessMedrano())?db.from('stock_transferencia_items').select('*').order('created_at'):empty(),
     palestinaPage?db.from('empleados').select('*').eq('activo',true).order('nombre'):empty(),
-    palestinaPage?loadAllRows(()=>db.from('tareas').select('*')):empty(),
-    palestinaPage?loadAllRows(()=>db.from('realizaciones_tarea').select('*')):empty(),
-    palestinaPage?loadAllRows(()=>db.from('realizacion_empleados').select('*'),['realizacion_id','empleado_id']):empty(),
+    palestinaPage?db.from('tareas').select('*'):empty(),
+    palestinaPage?db.from('realizaciones_tarea').select('*'):empty(),
+    palestinaPage?db.from('realizacion_empleados').select('*'):empty(),
     admin?db.from('perfiles').select('*').order('nombre'):db.rpc('listar_perfiles_directorio'),
-    palestinaPage?loadAllRows(()=>db.from('tareas_generales').select('*').order('created_at',{ascending:false})):empty(),
-    palestinaPage?loadAllRows(()=>db.from('tarea_general_empleados').select('*'),['tarea_general_id','empleado_id']):empty(),
+    palestinaPage?db.from('tareas_generales').select('*').order('created_at',{ascending:false}):empty(),
+    palestinaPage?db.from('tarea_general_empleados').select('*'):empty(),
     medranoPage?loadMedranoStockTable('medrano_laboratorio_stock'):empty(),
     medranoPage?loadMedranoStockTable('medrano_traslados_laboratorio',dispensaryHistoryPage?Infinity:1000):empty(),
     medranoPage?loadMedranoStockTable('medrano_stock_historial',state.medranoView==='stock-historial'?Infinity:500):empty(),
@@ -418,8 +383,8 @@ async function load(){
     medranoPage?loadMedranoStockTable('medrano_laboratorio_dispensario_movimientos',dispensaryHistoryPage?Infinity:1000):empty(),
     medranoPage?loadMedranoStockTable('medrano_laboratorio_trabajos',laboratoryHistoryPage?Infinity:1000):empty(),
     empty(),
-    medranoPage?loadMedranoStockTable('medrano_comandas_multiproducto'):empty(),
-    medranoPage?loadMedranoStockTable('medrano_comandas_multiproducto_items'):empty(),
+    medranoPage?loadMedranoStockTable('medrano_comandas_multiproducto',orderHistoryPage?Infinity:1000):empty(),
+    medranoPage?loadMedranoStockTable('medrano_comandas_multiproducto_items',orderHistoryPage?Infinity:4000):empty(),
     medranoPage?loadMedranoStockTable('medrano_laboratorio_trabajos_materiales',laboratoryHistoryPage?Infinity:4000):empty(),
     medranoPage?loadMedranoStockTable('medrano_caja_movimientos'):empty(),
     medranoPage&&cashPage?loadMedranoStockTable('medrano_tokens_movimientos'):empty(),
@@ -485,16 +450,17 @@ async function refreshMedranoModules(...requested){
     ...(scopes.has('transfers')?['stock_transferencias','stock_transferencia_items']:[])
   ]);
   const jobs=new Map(),add=(key,promise)=>jobs.set(key,promise);
+  const orderHistory=state.medranoView==='administracion-pacientes-historial'||String(state.medranoView||'').startsWith('administracion-comandas-historial')||state.medranoView==='administracion-comandas-eliminadas'||state.medranoView==='dispensario-historial';
   const labHistory=state.medranoView==='laboratorio-historial';
   const dispensaryHistory=state.medranoView==='dispensario-historial';
   const cashView=String(state.medranoView||'').startsWith('administracion-caja');
   if(scopes.has('orders')){
-    add('legacyOrders',loadMedranoStockTable('medrano_comandas'));
-    add('multiOrders',loadMedranoStockTable('medrano_comandas_multiproducto'));
-    add('multiItems',loadMedranoStockTable('medrano_comandas_multiproducto_items'));
+    add('legacyOrders',loadMedranoStockTable('medrano_comandas',orderHistory?Infinity:1000));
+    add('multiOrders',loadMedranoStockTable('medrano_comandas_multiproducto',orderHistory?Infinity:1000));
+    add('multiItems',loadMedranoStockTable('medrano_comandas_multiproducto_items',orderHistory?Infinity:4000));
   }
   if(scopes.has('inventory')){
-    add('dispensaryLots',loadAllRows(()=>db.from('medrano_dispensario_lotes').select('*').order('fecha_ingreso',{ascending:false}).order('created_at',{ascending:false})));
+    add('dispensaryLots',db.from('medrano_dispensario_lotes').select('*').order('fecha_ingreso',{ascending:false}).order('created_at',{ascending:false}));
     add('counterItems',loadMedranoCounterItems(true));
     add('labItems',loadMedranoStockTable('medrano_laboratorio_stock'));
     add('labTransfers',loadMedranoStockTable('medrano_traslados_laboratorio',dispensaryHistory?Infinity:1000));
@@ -510,7 +476,7 @@ async function refreshMedranoModules(...requested){
     add('cashClosings',loadMedranoStockTable('medrano_caja_arqueos'));
     if(cashView)add('tokenMovements',loadMedranoStockTable('medrano_tokens_movimientos'));
   }
-  if(scopes.has('patients'))add('patients',loadAllRows(()=>db.from('medrano_pacientes').select('*').order('apellido').order('nombre')));
+  if(scopes.has('patients'))add('patients',db.from('medrano_pacientes').select('*').order('apellido').order('nombre'));
   if(scopes.has('catalog')){
     add('flowerPrices',loadMedranoStockTable('medrano_precios_flores'));
     add('categoryPrices',loadMedranoStockTable('medrano_precios_categorias'));
@@ -981,20 +947,28 @@ async function deleteGeneralTask(){
   await refresh();
 }
 
-async function saveTaskState(id,general,completeTask,detail,employees){
-  const q=await db.rpc('registrar_estado_tarea_palestina',{
-    p_id:id,p_general:general,p_completar:completeTask,p_detalle:detail,p_empleados:employees
-  });
+async function completeGeneralTask(t,ids){
+  const q=await db.from('tareas_generales').update({
+    estado:'realizada',
+    realizada_at:new Date().toISOString(),
+    registrada_por:state.session.user.id
+  }).eq('id',t.id);
   if(q.error)throw q.error;
+  await db.from('tarea_general_empleados').delete().eq('tarea_general_id',t.id);
+  if(ids.length){
+    const j=await db.from('tarea_general_empleados').insert(ids.map(id=>({tarea_general_id:t.id,empleado_id:id})));
+    if(j.error)throw j.error;
+  }
   await refresh();
 }
 
-async function completeGeneralTask(t,ids){
-  await saveTaskState(t.id,true,true,null,ids);
-}
-
 async function undoGeneralTask(t){
-  await saveTaskState(t.id,true,false,null,[]);
+  const q=await db.from('tareas_generales').update({
+    estado:'pendiente',realizada_at:null,registrada_por:null
+  }).eq('id',t.id);
+  if(q.error)throw q.error;
+  await db.from('tarea_general_empleados').delete().eq('tarea_general_id',t.id);
+  await refresh();
 }
 
 function fillRoomSelect(selectedRoom=''){
@@ -1334,7 +1308,7 @@ function renderSiteShell(){
   if(voiceButton)voiceButton.hidden=!isPalestina;
   if(!isPalestina&&voicePanel)voicePanel.hidden=true;
   if(config&&!isPalestina){config.hidden=true;config.style.display='none'}
-  if(help){const show=canViewOperations();help.hidden=!show;help.style.display=show?'inline-flex':'none'}
+  if(help){help.hidden=!isPalestina;help.style.display=isPalestina?'inline-flex':'none'}
   if(palestina)palestina.classList.toggle('active',isPalestina);
   if(medrano){
     const allowed=canAccessMedrano();
@@ -1449,12 +1423,12 @@ function medranoStockHistoryRows(sector,categoria){
     const receipt=transfer.estado==='recibido'&&transfer.recibido_at?rows.find(row=>
       !matchedReceipts.has(row.id)&&row.sector==='laboratorio'&&row.categoria==='flores'&&
       (String(row.operacion_id||'')===String(transfer.id)||(row.lote===transfer.codigo_lote&&
-      Math.abs(Number(row.cantidad_nueva)-Number(row.cantidad_anterior)-Number(transfer.gramos_recibidos??transfer.gramos))<0.005&&
+      Math.abs(Number(row.cantidad_nueva)-Number(row.cantidad_anterior)-Number(transfer.gramos))<0.005&&
       Math.abs(new Date(row.created_at)-new Date(transfer.recibido_at))<180000))):null;
     if(receipt)matchedReceipts.add(receipt.id);
     const sender=state.perfiles.find(p=>p.id===transfer.enviado_por)?.nombre||'—';
     const receivedTime=receipt?new Date(receipt.created_at).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Argentina/Buenos_Aires'}):null;
-    rows.push({sector:'laboratorio',categoria:'flores',fecha:medranoTransferDate(transfer),created_at:transfer.created_at,producto:transfer.nombre,lote:transfer.codigo_lote,cantidad_anterior:receipt?.cantidad_anterior??0,cantidad_nueva:receipt?.cantidad_nueva??0,unidad:'g',accion:'Traslado Dispensario → Laboratorio',detalle:`${Number(transfer.gramos).toLocaleString('es-AR')} g${transfer.gramos_recibidos!=null?` enviados · ${formatGrams(transfer.gramos_recibidos)} recibidos`:''} de ${transfer.nombre} · Origen Dispensario · Destino Laboratorio${receivedTime?` · Recibido ${receivedTime}`:' · Pendiente de recepción'}`,cantidad_traslado:Number(transfer.gramos),usuario_nombre:receipt?`${sender} · Recibió: ${receipt.usuario_nombre}`:sender,transferencia:true,recepcion:!!receipt,operacion_id:transfer.id,operacion_tipo:'traslado'});
+    rows.push({sector:'laboratorio',categoria:'flores',fecha:medranoTransferDate(transfer),created_at:transfer.created_at,producto:transfer.nombre,lote:transfer.codigo_lote,cantidad_anterior:receipt?.cantidad_anterior??0,cantidad_nueva:receipt?.cantidad_nueva??0,unidad:'g',accion:'Traslado Dispensario → Laboratorio',detalle:`${Number(transfer.gramos).toLocaleString('es-AR')} g de ${transfer.nombre} · Origen Dispensario · Destino Laboratorio${receivedTime?` · Recibido ${receivedTime}`:' · Pendiente de recepción'}`,cantidad_traslado:Number(transfer.gramos),usuario_nombre:receipt?`${sender} · Recibió: ${receipt.usuario_nombre}`:sender,transferencia:true,recepcion:!!receipt,operacion_id:transfer.id,operacion_tipo:'traslado'});
   }
   return rows.filter(row=>!matchedReceipts.has(row.id));
 }
@@ -1530,12 +1504,12 @@ function medranoPhysicalStockRows(){
   }
   for(const item of state.medranoCounterItems||[]){
     const expected=Number(item.cantidad)||0;
-    if(item.activo===false&&expected===0)continue;
+    if(item.activo===false&&expected<=0)continue;
     rows.push({sector:'dispensario',category:'mostrador',id:item.id,name:item.nombre,lot:'—',unit:'unidades',expected,reserved:medranoTotalReserved('mostrador',item.id),critical:false});
   }
   for(const item of state.medranoLabItems||[]){
     const expected=Number(item.cantidad)||0;
-    if(item.activo===false&&expected===0)continue;
+    if(item.activo===false&&expected<=0)continue;
     const critical=item.categoria==='flores'||item.categoria==='resina'||(item.categoria==='aceites'&&item.es_aceite_base)||(item.categoria==='insumos'&&item.tipo_insumo!=='envase');
     const genetic=item.genetica_id?medranoLabGeneticName(item):'';
     const profile=['resina','aceites','cremas','capsulas'].includes(item.categoria)?medranoCannabinoidProfile(item):'';
@@ -1548,9 +1522,6 @@ function medranoPhysicalStockRows(){
 function updateMedranoPhysicalStockRow(input){
   const row=input.closest('[data-physical-stock-row]'),difference=row?.querySelector('[data-physical-stock-difference]');
   if(!row||!difference)return;
-  const actualCell=input.closest('td'),differenceCell=difference.closest('td');
-  actualCell.dataset.sortValue=input.value;
-  differenceCell.dataset.sortValue=input.value===''?'':String(Number(input.value)-Number(row.dataset.expected));
   if(input.value===''){difference.textContent='Sin contar';difference.className='stock-control-difference';return}
   const actual=Number(input.value),expected=Number(row.dataset.expected),delta=actual-expected,unit=row.dataset.unit;
   difference.textContent=Number.isFinite(actual)?`${delta>0?'+':''}${medranoPhysicalStockQuantity(delta)} ${unit}`:'Cantidad inválida';
@@ -1559,14 +1530,10 @@ function updateMedranoPhysicalStockRow(input){
 function filterMedranoPhysicalStockRows(){
   const term=String($('physical-stock-search')?.value||'').trim().toLocaleLowerCase('es');
   const filter=$('physical-stock-filter')?.value||'criticos';
-  const sector=$('physical-stock-sector').value;
-  let visible=0;
   app.querySelectorAll('[data-physical-stock-row]').forEach(row=>{
-    const matchesFilter=filter==='todos'||(filter==='revision'?Number(row.dataset.expected)<Number(row.dataset.reserved):row.dataset.critical==='true');
-    row.hidden=!matchesFilter||(sector!=='todos'&&row.dataset.sector!==sector)||(term&&!row.textContent.toLocaleLowerCase('es').includes(term));
-    if(!row.hidden)visible++;
+    const matchesFilter=filter==='todos'||row.dataset.critical==='true';
+    row.hidden=!matchesFilter||(term&&!row.textContent.toLocaleLowerCase('es').includes(term));
   });
-  $('physical-stock-empty').hidden=visible>0;
 }
 async function loadMedranoPhysicalControlData(force=false){
   if(currentRole()!=='administrador'||state.medranoPhysicalControlLoading)return;
@@ -1601,9 +1568,7 @@ async function saveMedranoPhysicalControl(){
   if(differences.length&&notes.length<5)throw new Error('Explicá en Observaciones el motivo de las diferencias (al menos 5 caracteres).');
   const belowReserved=items.filter(item=>{const row=app.querySelector(`[data-physical-stock-row][data-stock-id="${item.stock_id}"]`);return item.cantidad_real<Number(row?.dataset.reserved||0)}).length;
   const message=differences.length?`Se registrarán ${items.length} productos y ${differences.length} diferencias.${belowReserved?` ${belowReserved} quedarán pendientes de revisión porque el conteo es menor que lo reservado.`:''} ¿Confirmar el control físico?`:`Los ${items.length} productos coinciden con el sistema. ¿Registrar el control físico?`;
-  const hiddenCounts=[...app.querySelectorAll('[data-physical-stock-row][hidden] [data-physical-stock-actual]')].filter(input=>input.value!=='').length;
-  const scope=hiddenCounts?` Hay ${hiddenCounts} conteo(s) cargado(s) en filas ocultas por los filtros.`:'';
-  if(!confirm(message+scope))return;
+  if(!confirm(message))return;
   const query=await db.rpc('registrar_control_stock_medrano',{p_items:items,p_observaciones:notes||null});
   if(query.error)throw query.error;
   state.medranoPhysicalControlReady=false;
@@ -1636,104 +1601,23 @@ function renderMedranoPhysicalControl(medranoNav,bindModuleNav){
     bindModuleNav();$('physical-stock-back').onclick=()=>{state.medranoView='stock';render()};$('physical-stock-retry').onclick=()=>{state.medranoPhysicalControlReady=false;state.medranoPhysicalControlError=null;openMedranoPhysicalControl(false)};return;
   }
   const rows=medranoPhysicalStockRows();
-  app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="physical-stock-back" class="secondary compact-button" type="button">← Stock Medrano</button><h2>Control físico de stock</h2><p class="muted">Cargá solamente lo que contaste. Los productos no contados no se modifican.</p></div><button id="physical-stock-history" class="secondary compact-button" type="button">Historial</button></section><section class="panel stock-detail-panel" data-stock-table-tools><div class="stock-control-tools"><input id="physical-stock-search" class="text-input" type="search" aria-label="Buscar producto para controlar" placeholder="Buscar producto, lote o categoría…"><select id="physical-stock-sector" class="text-input" aria-label="Filtrar por sector"><option value="todos">Todos los sectores</option><option value="dispensario">Dispensario</option><option value="laboratorio">Laboratorio</option></select><select id="physical-stock-filter" class="text-input" aria-label="Filtrar productos"><option value="criticos" ${state.medranoPhysicalControlFilter==='criticos'?'selected':''}>Materias primas críticas</option><option value="todos" ${state.medranoPhysicalControlFilter==='todos'?'selected':''}>Todos los productos</option><option value="revision" ${state.medranoPhysicalControlFilter==='revision'?'selected':''}>Saldo negativo o reservas sin cubrir</option></select></div><div class="stock-table-wrap"><table class="stock-table stock-control-table"><thead><tr><th data-sort-type="text">Sector</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Registrado</th><th data-sort-type="number">Reservado</th><th data-sort-type="number">Disponible</th><th data-sort-type="number">Conteo físico</th><th data-sort-type="number">Diferencia</th></tr></thead><tbody>${rows.map(row=>{const available=row.expected-row.reserved;return `<tr data-physical-stock-row data-sector="${row.sector}" data-category="${row.category}" data-stock-id="${escapeHtml(row.id)}" data-unit="${escapeHtml(row.unit)}" data-expected="${row.expected}" data-reserved="${row.reserved}" data-critical="${row.critical}"><td data-sort-value="${row.sector}">${escapeHtml(row.sector==='laboratorio'?'Laboratorio':'Dispensario')}<br><span class="muted">${escapeHtml(medranoPhysicalStockCategory(row))}</span>${row.critical?'<br><span class="stock-control-critical">Materia prima crítica</span>':''}</td><td><strong>${escapeHtml(row.name)}</strong></td><td>${escapeHtml(row.lot)}</td><td data-sort-value="${row.expected}">${medranoPhysicalStockQuantity(row.expected)} ${escapeHtml(row.unit)}</td><td data-sort-value="${row.reserved}">${medranoPhysicalStockQuantity(row.reserved)} ${escapeHtml(row.unit)}</td><td data-sort-value="${available}" class="${available<0?'stock-control-alert':''}">${medranoPhysicalStockQuantity(available)} ${escapeHtml(row.unit)}</td><td data-sort-value=""><input class="text-input stock-control-input" data-physical-stock-actual type="number" min="0" step="${row.unit==='unidades'?'1':'0.001'}" inputmode="${row.unit==='unidades'?'numeric':'decimal'}" placeholder="Sin contar" aria-label="Cantidad física de ${escapeHtml(row.name)}"></td><td data-sort-value=""><span class="stock-control-difference" data-physical-stock-difference>Sin contar</span></td></tr>`}).join('')}<tr id="physical-stock-empty" data-empty-row="true" hidden><td colspan="8" class="muted">${rows.length?'No hay productos que coincidan con los filtros.':'No hay productos para controlar.'}</td></tr></tbody></table></div><label class="field-label stock-control-notes">Observaciones<textarea id="physical-stock-notes" class="text-input" maxlength="1000" placeholder="Obligatorias si hay diferencias. Ej.: merma, rotura, error de carga…"></textarea></label><div class="stock-control-submit"><p class="muted">Las diferencias seguras ajustan el stock. Si el conteo queda por debajo de lo reservado, se registra para revisión sin afectar comandas ni producciones.</p><button id="physical-stock-save" class="primary" type="button">Confirmar control</button></div></section>`;
-  bindStockTableTools(app);
-  const sector=$('physical-stock-sector');
-  sector.value=state.medranoPhysicalControlSector;
-  sector.onchange=()=>{state.medranoPhysicalControlSector=sector.value;filterMedranoPhysicalStockRows()};
+  app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="physical-stock-back" class="secondary compact-button" type="button">← Stock Medrano</button><h2>Control físico de stock</h2><p class="muted">Cargá solamente lo que contaste. Los productos no contados no se modifican.</p></div><button id="physical-stock-history" class="secondary compact-button" type="button">Historial</button></section><section class="panel stock-detail-panel"><div class="stock-control-tools"><input id="physical-stock-search" class="text-input" type="search" aria-label="Buscar producto para controlar" placeholder="Buscar producto, lote o categoría…"><select id="physical-stock-filter" class="text-input" aria-label="Filtrar productos"><option value="criticos" ${state.medranoPhysicalControlFilter==='criticos'?'selected':''}>Materias primas críticas</option><option value="todos" ${state.medranoPhysicalControlFilter==='todos'?'selected':''}>Todos los productos</option></select></div><div class="stock-table-wrap"><table class="stock-table stock-control-table"><thead><tr><th>Sector</th><th>Producto</th><th>Lote</th><th>Registrado</th><th>Reservado</th><th>Disponible</th><th>Conteo físico</th><th>Diferencia</th></tr></thead><tbody>${rows.length?rows.map(row=>{const available=row.expected-row.reserved;return `<tr data-physical-stock-row data-sector="${row.sector}" data-category="${row.category}" data-stock-id="${escapeHtml(row.id)}" data-unit="${escapeHtml(row.unit)}" data-expected="${row.expected}" data-reserved="${row.reserved}" data-critical="${row.critical}"><td>${escapeHtml(row.sector==='laboratorio'?'Laboratorio':'Dispensario')}<br><span class="muted">${escapeHtml(medranoPhysicalStockCategory(row))}</span>${row.critical?'<br><span class="stock-control-critical">Materia prima crítica</span>':''}</td><td><strong>${escapeHtml(row.name)}</strong></td><td>${escapeHtml(row.lot)}</td><td>${medranoPhysicalStockQuantity(row.expected)} ${escapeHtml(row.unit)}</td><td>${medranoPhysicalStockQuantity(row.reserved)} ${escapeHtml(row.unit)}</td><td class="${available<0?'stock-control-alert':''}">${medranoPhysicalStockQuantity(available)} ${escapeHtml(row.unit)}</td><td><input class="text-input stock-control-input" data-physical-stock-actual type="number" min="0" step="${row.unit==='unidades'?'1':'0.001'}" inputmode="${row.unit==='unidades'?'numeric':'decimal'}" placeholder="Sin contar" aria-label="Cantidad física de ${escapeHtml(row.name)}"></td><td><span class="stock-control-difference" data-physical-stock-difference>Sin contar</span></td></tr>`}).join(''):'<tr><td colspan="8" class="muted">No hay productos para controlar.</td></tr>'}</tbody></table></div><label class="field-label stock-control-notes">Observaciones<textarea id="physical-stock-notes" class="text-input" maxlength="1000" placeholder="Obligatorias si hay diferencias. Ej.: merma, rotura, error de carga…"></textarea></label><div class="stock-control-submit"><p class="muted">Las diferencias seguras ajustan el stock. Si el conteo queda por debajo de lo reservado, se registra para revisión sin afectar comandas ni producciones.</p><button id="physical-stock-save" class="primary" type="button">Confirmar control</button></div></section>`;
   bindModuleNav();$('physical-stock-back').onclick=()=>{state.medranoView='stock';render()};$('physical-stock-history').onclick=()=>{resetMedranoDateHistory('control-fisico');state.medranoView='stock-control-history';render()};$('physical-stock-search').oninput=filterMedranoPhysicalStockRows;$('physical-stock-filter').onchange=event=>{state.medranoPhysicalControlFilter=event.target.value;filterMedranoPhysicalStockRows()};app.querySelectorAll('[data-physical-stock-actual]').forEach(input=>input.oninput=()=>updateMedranoPhysicalStockRow(input));$('physical-stock-save').onclick=async()=>{const button=$('physical-stock-save');button.disabled=true;try{await saveMedranoPhysicalControl()}catch(error){console.error(error);alert(error.message||'No se pudo registrar el control físico.')}finally{button.disabled=false}};filterMedranoPhysicalStockRows();
-}
-function medranoTransferKey(){
-  return 'rainbows.traslado.v89.'+state.session.user.id;
-}
-function pendingMedranoTransfer(){
-  const saved=localStorage.getItem(medranoTransferKey());
-  return saved?JSON.parse(saved):null;
-}
-function labTransferFields(){
-  return [[$('lab-transfer-lot'),$('lab-transfer-grams')],...Array.from($('lab-transfer-extra')?.children||[],row=>[row.querySelector('select'),row.querySelector('input')])];
-}
-function labTransferFree(lot){
-  return Math.round((Number(lot.gramos_actual)-medranoTotalReserved('flores',lot.id,null))*1000)/1000;
-}
-function updateLabTransferForm(locked){
-  const fields=labTransferFields();
-  const used=new Set(fields.map(([select])=>select.value).filter(Boolean));
-  let total=0;
-  for(const [select,quantity] of fields){
-    select.disabled=quantity.disabled=locked;
-    for(const option of select.options||[])option.disabled=!!option.value&&used.has(option.value)&&option.value!==select.value;
-    total+=Number(quantity.value)||0;
-  }
-  $('save-lab-transfer').textContent=locked?'Confirmar envío pendiente':'Enviar a laboratorio';
-  const add=$('lab-transfer-add');
-  if(!add)return;
-  add.disabled=locked||fields.length>=fields[0][0].options.length-1;
-  for(const b of $('lab-transfer-extra').querySelectorAll('button'))b.disabled=locked;
-  $('lab-transfer-total').textContent='Total · '+formatGrams(total);
 }
 function openMedranoLabTransfer(){
   if(!canManageMedrano()||!state.medranoStockReady)return;
-  const pending=pendingMedranoTransfer();
-  const items=pending?.p_items||[pending];
-  const extra=$('lab-transfer-extra'),dialog=$('lab-transfer-dialog');
-  extra.replaceChildren();
-  const options='<option value="">Seleccionar lote</option>'+state.medranoDispensarioLots.flatMap(l=>{
-    const free=labTransferFree(l);
-    if(!(free>0)&&!items.some(i=>i?.p_lote_id===l.id))return [];
-    return [`<option value="${escapeHtml(l.id)}">${escapeHtml(l.codigo_lote)} · ${escapeHtml(medranoLotGeneticName(l))} · ${formatGrams(free)} libres</option>`];
-  }).join('');
-  function addLine(item,first=false){
-    const row=first?$('lab-transfer-first'):$('lab-transfer-first').cloneNode(true);
-    const select=row.querySelector('select'),quantity=row.querySelector('input');
-    if(!first){
-      for(const el of [row,select,quantity])el.removeAttribute('id');
-      const remove=document.createElement('button');
-      remove.type='button';remove.className='secondary';remove.textContent='Quitar lote';
-      remove.onclick=()=>{row.remove();updateLabTransferForm(false)};
-      row.append(remove);extra.append(row);
-    }
-    select.innerHTML=options;
-    if(item&&!state.medranoDispensarioLots.some(l=>l.id===item.p_lote_id))select.add(new Option('Traslado por confirmar',item.p_lote_id));
-    select.value=item?.p_lote_id||'';quantity.value=item?.p_gramos??'';
-  }
-  items.forEach((item,i)=>addLine(item,i===0));
-  $('lab-transfer-add').onclick=()=>{addLine(null);updateLabTransferForm(false);extra.lastElementChild.querySelector('select').focus()};
-  dialog.oninput=()=>updateLabTransferForm(false);
-  dialog.querySelector('form').onsubmit=e=>e.preventDefault();
-  updateLabTransferForm(!!pending);
-  dialog.showModal();
+  const lots=state.medranoDispensarioLots.filter(l=>Number(l.gramos_actual)>0);
+  $('lab-transfer-lot').innerHTML='<option value="">Seleccionar lote</option>'+lots.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.codigo_lote)} · ${escapeHtml(medranoLotGeneticName(l))} · ${formatGrams(l.gramos_actual)}</option>`).join('');
+  $('lab-transfer-grams').value='';
+  $('lab-transfer-dialog').showModal();
 }
 async function sendMedranoLabTransfer(){
-  let attempt=pendingMedranoTransfer();
-  if(!attempt){
-    const used=new Set(),summary=[];
-    const items=labTransferFields().map(([select,quantity],i)=>{
-      const id=select.value,grams=Number(quantity.value);
-      const lot=state.medranoDispensarioLots.find(l=>l.id===id);
-      if(!lot)throw new Error('Elegí el lote de la fila '+(i+1)+'.');
-      if(used.has(id))throw new Error('Hay un lote repetido. Sumá los gramos en una sola fila.');
-      used.add(id);
-      if(!Number.isFinite(grams)||grams<=0||grams!==Math.round(grams*100)/100||!(grams<=labTransferFree(lot)))throw new Error(`Lote ${lot.codigo_lote} · Ingresá una cantidad positiva con hasta dos decimales que no supere los gramos libres de reservas.`);
-      summary.push(lot.codigo_lote+' · '+formatGrams(grams));
-      return {p_solicitud:crypto.randomUUID(),p_lote_id:id,p_gramos:grams};
-    });
-    if(!confirm('¿Enviar a Laboratorio?\n'+summary.join('\n')+'\nTotal · '+formatGrams(items.reduce((n,x)=>n+x.p_gramos,0))))return;
-    attempt=items.length===1?items[0]:{p_items:items};
-    localStorage.setItem(medranoTransferKey(),JSON.stringify(attempt));
-  }
-  updateLabTransferForm(true);
-  const q=await db.rpc(attempt.p_items?'enviar_lotes_laboratorio_v110':'enviar_flores_laboratorio_v89',attempt);
-  if(q.error){
-    if((/^[0-9A-Z]{5}$/.test(q.error.code||'')&&!/^(08|57)/.test(q.error.code))||q.error.code==='PGRST202'){
-      localStorage.removeItem(medranoTransferKey());
-      updateLabTransferForm(false);
-      if(q.error.code==='PGRST202'&&attempt.p_items)throw new Error('Falta habilitar el envío múltiple en Supabase. Ejecutá Envio_Multiple.sql.');
-      throw q.error;
-    }
-    throw new Error('El envío quedó por confirmar. Reintentá desde este formulario.');
-  }
-  localStorage.removeItem(medranoTransferKey());
+  const id=$('lab-transfer-lot').value,value=$('lab-transfer-grams').value,grams=Number(value);
+  const lot=state.medranoDispensarioLots.find(l=>String(l.id)===id);
+  if(!lot||!value||!Number.isFinite(grams)||grams<=0||grams>Number(lot.gramos_actual))throw new Error('Seleccioná un lote y una cantidad mayor a cero que no supere el disponible.');
+  if(!confirm(`¿Enviar ${formatGrams(grams)} del lote ${lot.codigo_lote} a Laboratorio? Se descontarán del disponible y quedarán en viaje.`))return;
+  const q=await db.rpc('enviar_flores_laboratorio',{p_lote_id:id,p_gramos:grams});
+  if(q.error)throw q.error;
   closeDialog('lab-transfer-dialog');await refreshMedranoModules('inventory');
 }
 function openLabItemDialog(item=null){
@@ -1741,7 +1625,7 @@ function openLabItemDialog(item=null){
   const category=item?.categoria||state.medranoView.replace('stock-laboratorio-','');
   if(category==='flores'||!canManageMedrano()||!state.medranoStockReady)return;
   const resin=category==='resina',cream=category==='cremas',cannabinoidProduct=resin||cream;
-  const catalogProducts=state.medranoProductCatalog.filter(product=>product.categoria===category&&(!product.formula_v106||product.id===item?.catalogo_producto_id)&&(product.activo!==false||String(product.id)===String(item?.catalogo_producto_id||'')));
+  const catalogProducts=state.medranoProductCatalog.filter(product=>product.categoria===category&&(product.activo!==false||String(product.id)===String(item?.catalogo_producto_id||'')));
   $('lab-item-title').textContent=item?'Editar producto':'Agregar producto';
   $('lab-item-catalog-field').hidden=category==='insumos'||resin||Boolean(item?.es_aceite_base);
   $('lab-item-name-field').hidden=category!=='insumos';
@@ -1841,78 +1725,8 @@ function labStockItemLabel(item){
     ?`${formatMeasurementText(item.nombre)} · ${Number(item.capacidad_envase).toLocaleString('es-AR',{maximumFractionDigits:2})} ${item.unidad_capacidad}`
     :formatMeasurementText(item?.nombre||'');
 }
-function formulaDialog(title,markup,save=null){
-  const modal=$('formula-info'),button=$('formula-apply');
-  $('formula-title').textContent=title;
-  $('formula-content').innerHTML=markup;
-  button.hidden=!save;button.disabled=false;
-  button.onclick=async()=>{
-    button.disabled=true;
-    try{await save();modal.close()}catch(e){alert(e.message)}finally{button.disabled=false}
-  };
-  modal.showModal();
-}
-function openPriceLink(id){
-  const catalog=state.medranoProductCatalog,product=catalog.find(p=>p.id===id);
-  if(!product||currentRole()!=='administrador')return;
-  const choices=catalog.filter(p=>p.id!==id&&p.activo&&p.categoria===product.categoria&&p.unidad===product.unidad&&!p.precio_de_v106&&p.tokens_por_unidad>0);
-  if(catalog.some(p=>p.precio_de_v106===id))return alert('Otras fichas usan este precio. Desvinculalas antes de cambiar su origen.');
-  formulaDialog(product.nombre,`<label class="field-label">Usar precio de<select id="formula-parent" class="text-input"><option value="">Precio independiente</option>${choices.map(p=>`<option value="${escapeHtml(p.id)}" ${p.id===product.precio_de_v106?'selected':''}>${escapeHtml(p.nombre)} · ${formatTokens(p.tokens_por_unidad)}</option>`).join('')}</select></label>
-  <p class="muted">${choices.length?'Los cambios de precio se aplicarán a los lotes vinculados y las comandas pendientes sin pagar. Al separar la ficha conserva su último valor.':'Primero asigná un precio a otra ficha de la misma sección y unidad.'}</p>`,async()=>{
-    const q=await db.rpc('compartir_precio_v106',{p_id:id,p_origen:$('formula-parent').value||null});
-    if(q.error)throw q.error;
-    await refreshMedranoModules('catalog','inventory','orders');
-  });
-}
-async function showLabTrace(item){
-  const q=await db.rpc('traza_producto_v106',{p_id:item.id});
-  if(q.error)return alert(q.error.message);
-  const fmt=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:8});
-  formulaDialog(item.nombre+' · '+(item.lote||'Sin lote'),q.data?.length?q.data.map(j=>`<section><strong>${escapeHtml(j.producto)}</strong>
-  <p>${new Date(j.fecha).toLocaleString('es-AR')} · ${fmt(j.cantidad)} ${escapeHtml(j.unidad)}</p><ul>${(j.insumos||[]).map(i=>`<li>${escapeHtml(i.nombre)} · ${fmt(i.cantidad)} ${escapeHtml(i.unidad)}${i.masa?' · '+fmt(i.masa)+' g medidos':''}<br>${i.lote?escapeHtml((i.historico?'Lote actual del insumo ':'Lote ')+i.lote):'Sin lote registrado'}</li>`).join('')}</ul></section>`).join(''):'<p>Sin producción vinculada a este registro.</p>');
-}
-function bindFormulaInventory(items,key){
-  if(!['cremas','capsulas','resina','aceites'].includes(key))return;
-  const table=app.querySelector('.stock-table'),catalog=new Map(state.medranoProductCatalog.map(p=>[p.id,p]));
-  if(!table)return;
-  if(key==='cremas'){
-    const families=[...new Set(items.map(i=>catalog.get(i.catalogo_producto_id)?.familia_v106||'Cremas'))].sort();
-    const toolbar=app.querySelector('.stock-table-toolbar');
-    if(toolbar&&families.length)toolbar.insertAdjacentHTML('beforeend',`<select class="text-input" aria-label="Filtrar por categoría" data-family-filter><option value="">Todas las categorías</option>${families.map(f=>`<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('')}</select>`);
-  }
-  [...table.tBodies[0].rows].forEach((row,index)=>{
-    const item=items[index];if(!item)return;
-    const product=catalog.get(item.catalogo_producto_id);
-    if(key==='cremas')row.dataset.family=product?.familia_v106||'Cremas';
-    if(product?.familia_v106){
-      if(item.descripcion_v106&&item.descripcion_v106!==item.nombre)row.cells[0].insertAdjacentHTML('beforeend',`<br><small>${escapeHtml(item.descripcion_v106)}</small>`);
-      row.cells[0].insertAdjacentHTML('beforeend',`<br><small>${escapeHtml(product.familia_v106)}${Number(item.tokens_por_unidad)>0?'':' · Sin precio'}</small>`);
-      if(key==='cremas'&&!item.presentacion_cantidad){
-        for(let i=1;i<=4;i++)row.cells[i].textContent='—';
-        row.cells[6].innerHTML=`<strong>${Number(item.cantidad).toLocaleString('es-AR')} ${escapeHtml(item.unidad)}</strong>${medranoAvailabilityHtml(key,item.id,item.cantidad,item.unidad)}`;
-      }
-      const edit=row.querySelector('[data-edit-lab]');
-      if(edit){
-        edit.removeAttribute('data-edit-lab');edit.textContent='Corregir saldo';
-        edit.onclick=async()=>{
-          const raw=prompt('Cantidad física en '+item.unidad,String(item.cantidad));if(raw===null)return;
-          const amount=Number(raw.replace(',','.'));
-          if(!raw.trim()||!Number.isFinite(amount)||amount<0||item.unidad==='unidades'&&!Number.isInteger(amount))return alert('Cantidad inválida.');
-          const reason=prompt('Motivo de la corrección');if(!reason)return;
-          const q=await db.rpc('corregir_stock_medrano',{p_sector:'laboratorio',p_categoria:key,p_stock_id:item.id,p_cantidad:amount,p_motivo:reason.trim()});
-          if(q.error)return alert(q.error.message);
-          await refreshMedranoModules('inventory','orders');
-        };
-      }
-      row.querySelector('[data-remove-lab]')?.remove();
-    }
-    const btn=document.createElement('button');btn.type='button';btn.className='secondary compact-button';btn.textContent='Trazabilidad';
-    btn.onclick=()=>showLabTrace(item);row.cells[row.cells.length-1].append(btn);
-  });
-}
-
 function labCreamInventoryMarkup(items){
-  return `<thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="text">Perfil de cannabinoides</th><th data-sort-type="text">Ratio</th><th data-sort-type="number">Concentración</th><th data-sort-type="number">Presentación</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Stock físico</th><th>Acciones</th></tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(formatMeasurementText(item.nombre))}</td><td>${escapeHtml(medranoCannabinoidProfile(item))}</td><td>${escapeHtml(medranoCannabinoidRatio(item))}</td><td data-sort-value="${Number(item.concentracion_denominador)||0}">${item.concentracion_denominador?`1:${Number(item.concentracion_denominador).toLocaleString('es-AR',{maximumFractionDigits:2})}`:'Sin cargar'}</td><td data-sort-value="${Number(item.presentacion_cantidad)||0}">${item.presentacion_cantidad?`${Number(item.presentacion_cantidad).toLocaleString('es-AR',{maximumFractionDigits:2})} ${escapeHtml(item.presentacion_unidad||'g')}`:'Sin cargar'}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')} unidades</strong>${medranoAvailabilityHtml('cremas',item.id,item.cantidad,'unidades')}</td><td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="8">No hay cremas disponibles.</td></tr>'}</tbody>`;
+  return `<thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="text">Perfil de cannabinoides</th><th data-sort-type="text">Ratio</th><th data-sort-type="number">Concentración</th><th data-sort-type="number">Presentación</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Disponible</th><th>Acciones</th></tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(formatMeasurementText(item.nombre))}</td><td>${escapeHtml(medranoCannabinoidProfile(item))}</td><td>${escapeHtml(medranoCannabinoidRatio(item))}</td><td data-sort-value="${Number(item.concentracion_denominador)||0}">${item.concentracion_denominador?`1:${Number(item.concentracion_denominador).toLocaleString('es-AR',{maximumFractionDigits:2})}`:'Sin cargar'}</td><td data-sort-value="${Number(item.presentacion_cantidad)||0}">${item.presentacion_cantidad?`${Number(item.presentacion_cantidad).toLocaleString('es-AR',{maximumFractionDigits:2})} ${escapeHtml(item.presentacion_unidad||'g')}`:'Sin cargar'}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')} unidades</strong>${medranoAvailabilityHtml('cremas',item.id,item.cantidad,'unidades')}</td><td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="8">No hay cremas disponibles.</td></tr>'}</tbody>`;
 }
 function renderLabInventory(medranoNav,bindModuleNav,category){
   const items=state.medranoLabItems.filter(item=>item.categoria===category.key&&item.activo);
@@ -1920,7 +1734,7 @@ function renderLabInventory(medranoNav,bindModuleNav,category){
   $('screen-title').textContent=`Laboratorio · ${category.label}`;
   app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-laboratory-back" class="secondary compact-button" type="button">← Laboratorio</button><h2>${escapeHtml(category.label)}</h2><p class="muted">Stock de Laboratorio · Medrano</p></div><div class="dispensary-head-actions">${medranoStockHistoryButton('laboratorio',category.key)}${state.medranoStockReady&&!['flores','aceites'].includes(category.key)?'<button id="lab-add-item" class="primary compact-button" type="button">+ Agregar producto</button>':''}</div></section>${!state.medranoStockReady?'<section class="panel"><p>No se pudieron cargar los datos de este inventario.</p></section>':''}
   ${pending.length?`<section class="panel"><h3>Recepciones pendientes</h3><div class="transfer-list">${pending.map(t=>`<div class="transfer-card"><strong>${escapeHtml(t.codigo_lote)} · ${escapeHtml(t.nombre)}</strong><p>${formatGrams(t.gramos)} · Dispensario → Laboratorio · En viaje</p><button type="button" class="primary compact-button" data-receive-lab="${escapeHtml(t.id)}">Confirmar recepción</button></div>`).join('')}</div></section>`:''}
-  <section class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar producto, perfil, ratio, genética o lote...')}<div class="stock-table-wrap"><table class="stock-table">${category.key==='resina'?`<thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="text">Perfil de cannabinoides</th><th data-sort-type="text">Ratio</th><th data-sort-type="text">Genética</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Stock físico</th><th>Acciones</th></tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(item.nombre)}</td><td>${escapeHtml(medranoCannabinoidProfile(item))}</td><td>${escapeHtml(medranoCannabinoidRatio(item))}</td><td>${escapeHtml(medranoLabGeneticName(item))}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')} g</strong>${medranoAvailabilityHtml(category.key,item.id,item.cantidad,'g')}</td><td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos disponibles.</td></tr>'}</tbody>`:category.key==='cremas'?labCreamInventoryMarkup(items):category.key==='aceites'?`<thead><tr><th data-sort-type="text">Base</th><th data-sort-type="text">Perfil de cannabinoides</th><th data-sort-type="number">Concentración</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Stock físico</th><th>Acciones</th></tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(item.base_aceite||item.nombre)}</td><td>${escapeHtml(medranoCannabinoidProfile(item))}</td><td data-sort-value="${Number(item.concentracion_denominador)||0}">${item.concentracion_denominador?`1:${Number(item.concentracion_denominador).toLocaleString('es-AR',{maximumFractionDigits:2})}`:'—'}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')} ml</strong></td><td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="6">No hay aceites base disponibles.</td></tr>'}</tbody>`:`<thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Stock físico</th><th>Unidad</th>${category.key!=='flores'?'<th>Acciones</th>':''}</tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(item.nombre)}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')}</strong>${medranoAvailabilityHtml(category.key,item.id,item.cantidad,item.unidad)}</td><td>${escapeHtml(item.unidad)}</td>${category.key!=='flores'?`<td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td>`:''}</tr>`).join(''):`<tr data-empty-row="1"><td colspan="${category.key==='flores'?4:5}">No hay productos disponibles.</td></tr>`}</tbody>`}</table></div></section>${medranoDailyHistory('laboratorio',category.key,'today')}`;
+  <section class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar producto, perfil, ratio, genética o lote...')}<div class="stock-table-wrap"><table class="stock-table">${category.key==='resina'?`<thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="text">Perfil de cannabinoides</th><th data-sort-type="text">Ratio</th><th data-sort-type="text">Genética</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Disponible</th><th>Acciones</th></tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(item.nombre)}</td><td>${escapeHtml(medranoCannabinoidProfile(item))}</td><td>${escapeHtml(medranoCannabinoidRatio(item))}</td><td>${escapeHtml(medranoLabGeneticName(item))}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')} g</strong>${medranoAvailabilityHtml(category.key,item.id,item.cantidad,'g')}</td><td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos disponibles.</td></tr>'}</tbody>`:category.key==='cremas'?labCreamInventoryMarkup(items):category.key==='aceites'?`<thead><tr><th data-sort-type="text">Base</th><th data-sort-type="text">Perfil de cannabinoides</th><th data-sort-type="number">Concentración</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Disponible</th><th>Acciones</th></tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(item.base_aceite||item.nombre)}</td><td>${escapeHtml(medranoCannabinoidProfile(item))}</td><td data-sort-value="${Number(item.concentracion_denominador)||0}">${item.concentracion_denominador?`1:${Number(item.concentracion_denominador).toLocaleString('es-AR',{maximumFractionDigits:2})}`:'—'}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')} ml</strong></td><td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="6">No hay aceites base disponibles.</td></tr>'}</tbody>`:`<thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="text">Lote</th><th data-sort-type="number">Disponible</th><th>Unidad</th>${category.key!=='flores'?'<th>Acciones</th>':''}</tr></thead><tbody>${items.length?items.map(item=>`<tr><td>${escapeHtml(item.nombre)}</td><td>${escapeHtml(item.lote||'—')}</td><td data-sort-value="${Number(item.cantidad)}"><strong>${Number(item.cantidad).toLocaleString('es-AR')}</strong>${medranoAvailabilityHtml(category.key,item.id,item.cantidad,item.unidad)}</td><td>${escapeHtml(item.unidad)}</td>${category.key!=='flores'?`<td><div class="counter-item-actions"><button type="button" class="secondary compact-button" data-edit-lab="${escapeHtml(item.id)}">Editar</button><button type="button" class="danger compact-button" data-remove-lab="${escapeHtml(item.id)}">Sacar</button></div></td>`:''}</tr>`).join(''):`<tr data-empty-row="1"><td colspan="${category.key==='flores'?4:5}">No hay productos disponibles.</td></tr>`}</tbody>`}</table></div></section>${medranoDailyHistory('laboratorio',category.key,'today')}`;
   if(category.key==='aceites'){
     const table=app.querySelector('.stock-table'),head=table?.tHead?.rows?.[0],body=table?.tBodies?.[0];
     if(head){const th=document.createElement('th');th.dataset.sortType='text';th.textContent='Ratio';head.insertBefore(th,head.cells[2]);head.cells[5].textContent='Stock físico / reservado / disponible'}
@@ -1938,13 +1752,12 @@ function renderLabInventory(medranoNav,bindModuleNav,category){
   }
   const balanceHeader=[...(app.querySelector('.stock-table')?.tHead?.rows?.[0]?.cells||[])].find(cell=>cell.textContent.trim()==='Disponible');
   if(balanceHeader)balanceHeader.textContent='Stock físico / reservado / disponible';
-  bindFormulaInventory(items,category.key);
   bindModuleNav();bindStockTableTools(app);bindMedranoStockHistoryButtons();
   $('medrano-laboratory-back').onclick=()=>{state.medranoView='stock-laboratorio';render()};
   const add=$('lab-add-item');if(add)add.onclick=()=>openLabItemDialog();
   app.querySelectorAll('[data-edit-lab]').forEach(b=>b.onclick=()=>openLabItemDialog(items.find(i=>String(i.id)===b.dataset.editLab)));
   app.querySelectorAll('[data-remove-lab]').forEach(b=>b.onclick=async()=>{const item=items.find(i=>String(i.id)===b.dataset.removeLab);if(!item||!confirm(`¿Sacar “${item.nombre}” de la lista? Se conservará su historial.`))return;b.disabled=true;try{await saveLabItem(item,false)}catch(e){alert(e.message)}finally{b.disabled=false}});
-  app.querySelectorAll('[data-receive-lab]').forEach(b=>b.onclick=async()=>{const transfer=pending.find(t=>String(t.id)===b.dataset.receiveLab);const entry=prompt(`Gramos recibidos del lote ${transfer.codigo_lote} (enviados: ${formatGrams(transfer.gramos)}).`);if(entry===null)return;const grams=Number(entry.trim().replace(',','.'));if(!entry.trim()||!Number.isFinite(grams)||grams<0||grams>Number(transfer.gramos)){alert('Revisá el peso recibido.');return}if(!confirm(`¿Registrar ${formatGrams(grams)} recibidos de ${formatGrams(transfer.gramos)} enviados?`))return;b.disabled=true;try{const q=await db.rpc('recibir_flores_laboratorio_v94',{p_traslado_id:transfer.id,p_recibido:grams});if(q.error)throw q.error;await refreshMedranoModules('inventory')}catch(e){alert(e.message)}finally{b.disabled=false}});
+  app.querySelectorAll('[data-receive-lab]').forEach(b=>b.onclick=async()=>{const transfer=pending.find(t=>String(t.id)===b.dataset.receiveLab);if(!confirm(`¿Confirmar que recibiste ${formatGrams(transfer.gramos)} del lote ${transfer.codigo_lote}?`))return;b.disabled=true;try{const q=await db.rpc('recibir_flores_laboratorio',{p_traslado_id:transfer.id});if(q.error)throw q.error;await refreshMedranoModules('inventory')}catch(e){alert(e.message)}finally{b.disabled=false}});
 }
 
 function renderMedranoCounterStock(medranoNav,bindModuleNav){
@@ -2135,7 +1948,7 @@ function renderMedranoPatients(medranoNav,bindModuleNav){
 }
 
 
-const medranoOrderCategories={flores:'Flores',resina:'Resina',aceites:'Aceites',cremas:'Cremas y otros preparados',capsulas:'Cápsulas',mostrador:'Mostrador'};
+const medranoOrderCategories={flores:'Flores',resina:'Resina',aceites:'Aceites',cremas:'Cremas',capsulas:'Cápsulas',mostrador:'Mostrador'};
 const medranoLabOrderTypes=new Set(['resina','aceites','cremas','capsulas']);
 function medranoLabOrderView(order,items){
   const labItems=items.filter(item=>item.comanda_id===order.id&&medranoLabOrderTypes.has(item.tipo));
@@ -2170,13 +1983,13 @@ function medranoCustomOilRecipe(item){
   if(!item?.pedido_laboratorio)return null;
   const recipe=item.receta&&typeof item.receta==='object'?item.receta:{};
   return {
-    rosin_pct:recipe.rosin_pct,perfil:String(recipe.perfil||''),proporcion:String(recipe.proporcion||''),concentracion:Number(recipe.concentracion)||0,
+    perfil:String(recipe.perfil||''),proporcion:String(recipe.proporcion||''),concentracion:Number(recipe.concentracion)||0,
     presentacion_ml:Number(recipe.presentacion_ml)||0,base:String(recipe.base||''),unidades:Number(item.cantidad)||0
   };
 }
 function medranoCustomOilRecipeText(item){
   const recipe=medranoCustomOilRecipe(item);if(!recipe)return '';
-  return [recipe.perfil,recipe.rosin_pct==null?'':resinLabel(recipe.rosin_pct),recipe.proporcion?`Ratio ${recipe.proporcion}`:'',recipe.concentracion?`1:${recipe.concentracion}`:'',recipe.presentacion_ml?`${recipe.presentacion_ml} ml`:'',recipe.base?`Base ${recipe.base}`:''].filter(Boolean).join(' · ');
+  return [recipe.perfil,recipe.proporcion?`Ratio ${recipe.proporcion}`:'',recipe.concentracion?`1:${recipe.concentracion}`:'',recipe.presentacion_ml?`${recipe.presentacion_ml} ml`:'',recipe.base?`Base ${recipe.base}`:''].filter(Boolean).join(' · ');
 }
 function medranoPreparationActions(item,order){
   if(!item?.pedido_laboratorio)return '—';
@@ -2214,7 +2027,7 @@ function formatMoney(value){return Number(value||0).toLocaleString('es-AR',{styl
 function medranoOrderTokensCell(order){return order.multiple?formatTokens(order.tokens_total):'—'}
 function medranoOrderPaidAt(order){
   if(order?.pago_estado==='historica')return 'Histórica · sin fecha registrada';
-  return order?.pagada_at?new Date(order.pagada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'}):'—';
+  return order?.pagada_at?new Date(order.pagada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Argentina/Buenos_Aires'}):'—';
 }
 function medranoPatientName(patient){return `${patient?.nombre||''} ${patient?.apellido||''}`.trim()||'Paciente'}
 function medranoAlphabeticalCompare(left,right){return String(left||'').localeCompare(String(right||''),'es-AR',{sensitivity:'base',numeric:true})}
@@ -2244,7 +2057,7 @@ function medranoPatientOrderCard(order){
   const status=medranoPatientOrderStatus(order);
   const orderDate=order.fecha?parse(order.fecha).toLocaleDateString('es-AR'):'Sin fecha';
   const paid=order.pago_estado==='historica'?'Histórica · sin fecha registrada':order.pagada_at?medranoOrderPaidAt(order):'Pendiente';
-  const delivered=order.dispensada_at?new Date(order.dispensada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'}):order.requiere_cierre===false?'Histórica · sin hora registrada':'Pendiente';
+  const delivered=order.dispensada_at?new Date(order.dispensada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Argentina/Buenos_Aires'}):order.requiere_cierre===false?'Histórica · sin hora registrada':'Pendiente';
   const deliveredBy=order.dispensada_at?order.dispensada_por_nombre||medranoPatientOrderActor(order.dispensada_por):'—';
   return `<details class="patient-order-card">
     <summary><span><strong>${escapeHtml(orderDate)}</strong><small>${escapeHtml(medranoPatientOrderTokens(order))}</small></span><span class="patient-order-status patient-order-status-${status.key}">${escapeHtml(status.label)}</span></summary>
@@ -2255,7 +2068,7 @@ function medranoPatientOrderCard(order){
         <div><dt>Medio</dt><dd>${escapeHtml(order.medio_pago||'—')}</dd></div>
         <div><dt>Entrega</dt><dd>${escapeHtml(delivered)}</dd></div>
         <div><dt>Entregada por</dt><dd>${escapeHtml(deliveredBy)}</dd></div>
-        ${order.eliminada_at?`<div><dt>Eliminada el</dt><dd>${escapeHtml(new Date(order.eliminada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'}))}</dd></div><div><dt>Motivo</dt><dd>${escapeHtml(order.motivo_eliminacion||'Sin motivo registrado')}</dd></div>`:''}
+        ${order.eliminada_at?`<div><dt>Eliminada el</dt><dd>${escapeHtml(new Date(order.eliminada_at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Argentina/Buenos_Aires'}))}</dd></div><div><dt>Motivo</dt><dd>${escapeHtml(order.motivo_eliminacion||'Sin motivo registrado')}</dd></div>`:''}
       </dl>
     </div>
   </details>`;
@@ -2292,30 +2105,12 @@ function renderMedranoPatientHistory(medranoNav,bindModuleNav){
   $('medrano-patient-history-change').onclick=()=>{state.medranoPatientHistoryId=null;render()};
 }
 function medranoReserved(tipo,id,excludeId=null){
-  const pending=new Set((state.medranoMultiOrders||[]).filter(o=>o.estado==='pendiente'&&!o.eliminada_at&&o.id!==excludeId).map(o=>o.id));
-  return (state.medranoMultiItems||[]).filter(i=>pending.has(i.comanda_id)&&i.tipo===tipo&&i.origen_id===id).reduce((sum,i)=>sum+Number(i.cantidad),0);
+  const pending=new Set(state.medranoMultiOrders.filter(o=>o.estado==='pendiente'&&o.id!==excludeId).map(o=>o.id));
+  return state.medranoMultiItems.filter(i=>pending.has(i.comanda_id)&&i.tipo===tipo&&i.origen_id===id).reduce((sum,i)=>sum+Number(i.cantidad),0);
 }
-function medranoProductionReserved(id,excludeJob=null){
-  const activeJobs=new Set((state.medranoLabJobs||[]).filter(job=>job.produccion_controlada&&['pendiente','en_proceso'].includes(job.estado)&&String(job.id)!==String(excludeJob)).map(job=>String(job.id)));
+function medranoProductionReserved(id){
+  const activeJobs=new Set((state.medranoLabJobs||[]).filter(job=>job.produccion_controlada&&job.estado==='en_proceso').map(job=>String(job.id)));
   return (state.medranoLabMaterials||[]).filter(material=>String(material.stock_id)===String(id)&&activeJobs.has(String(material.trabajo_id))).reduce((sum,material)=>sum+Number(material.cantidad||0),0);
-}
-function labMaterialBalance(item,excludeJob=state.editMedranoLabJob?.id){
-  const orders=item.categoria==='flores'?0:medranoReserved(item.categoria,item.id);
-  const reserved=orders+medranoProductionReserved(item.id,excludeJob);
-  return {reserved,available:Number((Number(item.cantidad)-reserved).toFixed(9))};
-}
-function labMaterialLabel(item){
-  const {reserved,available}=labMaterialBalance(item);
-  const fmt=n=>n.toLocaleString('es-AR',{maximumFractionDigits:3})+' '+escapeHtml(item.unidad);
-  return 'Disponible: '+fmt(Math.max(0,available))+(reserved?' · Reservado: '+fmt(reserved):'');
-}
-function validateLabMaterials(rows){
-  for(const row of rows){
-    const item=state.medranoLabItems.find(i=>i.id===row.id);
-    if(!item||!item.activo)throw new Error('Revisá los materiales. Hay un lote que ya no está activo.');
-    const {available}=labMaterialBalance(item);
-    if(!Number.isFinite(available)||row.cantidad>available+1e-9)throw new Error(`Stock insuficiente de ${item.nombre} ${item.lote||''}. Disponible para este trabajo: ${Math.max(0,available).toLocaleString('es-AR')} ${item.unidad}.`);
-  }
 }
 function medranoTotalReserved(tipo,id,excludeId=null){
   return medranoReserved(tipo,id,excludeId)+medranoProductionReserved(id);
@@ -2327,8 +2122,8 @@ function medranoOrderAvailability(tipo,product,excludeId=null){
 }
 function medranoAvailabilityHtml(tipo,id,quantity,unit){
   const orderReserved=medranoReserved(tipo,id),productionReserved=medranoProductionReserved(id),reserved=orderReserved+productionReserved,available=Number(quantity)-reserved;
-  const detail=[orderReserved?`${orderReserved.toLocaleString('es-AR',{maximumFractionDigits:3})} en comandas`:'',productionReserved?`${productionReserved.toLocaleString('es-AR',{maximumFractionDigits:3})} en producción`:''].filter(Boolean).join(' + ')||'sin reservas';
-  return `<div class="stock-balance-detail"><span>Reservado: ${reserved.toLocaleString('es-AR',{maximumFractionDigits:3})} ${escapeHtml(unit)} · ${escapeHtml(detail)}</span><strong class="${available<0?'stock-balance-negative':''}">Disponible: ${available.toLocaleString('es-AR',{maximumFractionDigits:3})} ${escapeHtml(unit)}</strong></div>`;
+  const detail=[orderReserved?`${orderReserved.toLocaleString('es-AR',{maximumFractionDigits:2})} en comandas`:'',productionReserved?`${productionReserved.toLocaleString('es-AR',{maximumFractionDigits:2})} en producción`:''].filter(Boolean).join(' + ')||'sin reservas';
+  return `<div class="stock-balance-detail"><span>Reservado: ${reserved.toLocaleString('es-AR',{maximumFractionDigits:2})} ${escapeHtml(unit)} · ${escapeHtml(detail)}</span><strong class="${available<0?'stock-balance-negative':''}">Disponible: ${available.toLocaleString('es-AR',{maximumFractionDigits:2})} ${escapeHtml(unit)}</strong></div>`;
 }
 function configureWholeUnitInput(input,unit,allowZero=false){
   if(!input)return;
@@ -2364,33 +2159,17 @@ function medranoOilPriceRules(){
   }).filter(Boolean);
 }
 function medranoCustomOilCatalog(){
-  return Math.max(resinRate('Rosin'),resinRate('Resina BHO'))>0?[{id:'custom:oil',name:'Aceite · Preparar a pedido',qty:null,unit:'unidades',tokens:0,custom:true}]:[];
+  return medranoCategoryTokenPrice('resina')>0?[{id:'custom:oil',name:'Aceite · Preparar a pedido',qty:null,unit:'unidades',tokens:0,custom:true}]:[];
 }
 function medranoCustomOilRecipeFromRow(row){
   const custom=row?.querySelector('[data-custom-oil-fields]');if(!custom||custom.hidden)return null;
-  const share=row.querySelector('[data-rosin-share]').value;
-  return {...(share===''?{}:{rosin_pct:Number(share)}),perfil:row.querySelector('[data-custom-oil-profile]').value,proporcion:row.querySelector('[data-custom-oil-ratio]').value.trim().replaceAll('-',':'),concentracion:Number(row.querySelector('[data-custom-oil-concentration]').value),presentacion_ml:Number(row.querySelector('[data-custom-oil-presentation]').value),base:row.querySelector('[data-custom-oil-base]').value};
-}
-function resinRate(name){
-  const product=state.medranoProductCatalog.find(p=>p.categoria==='resina'&&p.nombre===name);
-  return Number(product?.tokens_por_unidad)||0;
-}
-function resinLabel(share){
-  if(share==null)return 'Origen sin identificar';
-  const pct=Number(share);
-  if(pct===100)return 'Rosin';
-  if(pct===0)return 'BHO';
-  return pct.toLocaleString('es-AR')+'% Rosin · '+(100-pct).toLocaleString('es-AR')+'% BHO';
+  return {perfil:row.querySelector('[data-custom-oil-profile]').value,proporcion:row.querySelector('[data-custom-oil-ratio]').value.trim().replaceAll('-',':'),concentracion:Number(row.querySelector('[data-custom-oil-concentration]').value),presentacion_ml:Number(row.querySelector('[data-custom-oil-presentation]').value),base:row.querySelector('[data-custom-oil-base]').value};
 }
 function medranoCustomOilPrice(recipe){
-  if(!recipe||!(recipe.concentracion>1)||!(recipe.presentacion_ml>0))return null;
-  const rosin=resinRate('Rosin'),bho=resinRate('Resina BHO');
-  if(recipe.rosin_pct==null&&rosin!==bho)return null;
-  const pct=Number(recipe.rosin_pct??0);
-  if(!Number.isFinite(pct)||pct<0||pct>100||(pct>0&&!rosin)||(pct<100&&!bho))return null;
+  const resinTokens=medranoCategoryTokenPrice('resina');
+  if(!recipe||resinTokens<=0||recipe.concentracion<=1||recipe.presentacion_ml<=0)return null;
   const resinGrams=recipe.presentacion_ml/recipe.concentracion;
-  const tokens=Math.round((rosin*pct+bho*(100-pct))*resinGrams+1e-9)/100;
-  return {tokens,resinGrams};
+  return {tokens:Math.round(resinTokens*resinGrams*100)/100,resinGrams};
 }
 function medranoCustomOilRecipeValid(recipe){
   if(!recipe||!fullSpectrumProfiles.filter(profile=>profile!=='Otro').includes(recipe.perfil)||!recipe.base||recipe.concentracion<=1||recipe.presentacion_ml<=0)return false;
@@ -2421,7 +2200,7 @@ function medranoCatalog(tipo,editing=null){
   const include=id=>editing?.items.some(i=>i.tipo===tipo&&i.origen_id===id);
   if(tipo==='flores')return state.medranoDispensarioLots.map(x=>{const genetic=state.geneticas.find(g=>String(g.id)===String(x.genetica_id));return{id:x.id,name:`${genetic?.nombre||medranoLotGeneticName(x)} · ${x.codigo_lote} · ${stockLotSizes[x.tamano]||'Sin tamaño'}`,qty:Number(x.gramos_actual),unit:'g',tokens:medranoFlowerTokenPrice(x.tamano)}});
   if(tipo==='mostrador')return state.medranoCounterItems.filter(x=>x.activo!==false||include(x.id)).map(x=>({id:x.id,name:x.nombre,qty:Number(x.cantidad),unit:'unidades',tokens:Number(x.tokens_por_unidad)||0}));
-  const stocked=state.medranoLabItems.filter(x=>x.categoria===tipo&&(!x.es_aceite_base||include(x.id))&&(x.activo||include(x.id))).map(x=>{const genetic=medranoLabGeneticName(x),trace=[x.descripcion_v106&&x.descripcion_v106!==x.nombre?x.descripcion_v106:'',tipo==='aceites'?resinLabel(x.rosin_pct):'',tipo==='resina'?x.perfil_cannabinoide:'',tipo==='resina'&&x.proporcion_cannabinoides?'Ratio '+x.proporcion_cannabinoides.replaceAll('-',':'):'',genetic!=='—'?genetic:'',x.lote?`Lote ${x.lote}`:''].filter(Boolean).join(' · ');return{id:x.id,name:`${x.nombre}${trace?` · ${trace}`:''}`,qty:Number(x.cantidad),unit:x.unidad,tokens:tipo==='resina'?resinRate(x.nombre):Number(x.tokens_por_unidad)||0}});
+  const stocked=state.medranoLabItems.filter(x=>x.categoria===tipo&&(!x.es_aceite_base||include(x.id))&&(x.activo||include(x.id))).map(x=>{const genetic=medranoLabGeneticName(x),trace=[genetic!=='—'?genetic:'',x.lote?`Lote ${x.lote}`:''].filter(Boolean).join(' · ');return{id:x.id,name:`${x.nombre}${trace?` · ${trace}`:''}`,qty:Number(x.cantidad),unit:x.unidad,tokens:tipo==='resina'?medranoCategoryTokenPrice('resina'):Number(x.tokens_por_unidad)||0}});
   return tipo==='aceites'?[...stocked,...medranoCustomOilCatalog()]:stocked;
 }
 function updateMedranoMultiProduct(row){
@@ -2441,7 +2220,7 @@ function updateMedranoMultiUnit(row){
   const balance=product?.custom?null:medranoOrderAvailability(tipo,product,state.editMedranoMultiOrder?.id);
   const shortage=balance&&quantity>balance.available;
   const missing=shortage?quantity-balance.available:0;
-  const status=product?product.custom?(customPrice?`unidades · ${formatTokens(customPrice.tokens*quantity)} · ${Number(customPrice.resinGrams*quantity).toLocaleString('es-AR',{maximumFractionDigits:3})} g de resina · Se prepara a pedido`:'Revisá % de Rosin y precios por gramo'):`${product.unit} · ${formatTokens(product.tokens*quantity)} · Disponible ${balance.available.toLocaleString('es-AR',{maximumFractionDigits:2})} ${product.unit}${shortage?` · Faltan ${missing.toLocaleString('es-AR',{maximumFractionDigits:2})} ${product.unit}`:''}`:'';
+  const status=product?product.custom?(customPrice?`unidades · ${formatTokens(customPrice.tokens*quantity)} · ${Number(customPrice.resinGrams*quantity).toLocaleString('es-AR',{maximumFractionDigits:3})} g de resina · Se prepara a pedido`:'Configurá el precio por gramo de Resina'):`${product.unit} · ${formatTokens(product.tokens*quantity)} · Disponible ${balance.available.toLocaleString('es-AR',{maximumFractionDigits:2})} ${product.unit}${shortage?` · Faltan ${missing.toLocaleString('es-AR',{maximumFractionDigits:2})} ${product.unit}`:''}`:'';
   const unit=row.querySelector('[data-order-unit]');unit.textContent=status;unit.classList.toggle('order-stock-warning',Boolean(shortage));
   configureWholeUnitInput(input,product?.unit||'',false);
   input.classList.toggle('input-error',Boolean(shortage));
@@ -2456,30 +2235,23 @@ function updateMedranoMultiTotal(){
 function addMedranoMultiLine(item=null){
   const container=$('medrano-multi-lines'),row=document.createElement('div');row.className='medrano-multi-line';
   const oilBases=[...new Set((state.medranoLabItems||[]).filter(medranoIsCarrierOil).map(stock=>stock.nombre))].sort(medranoAlphabeticalCompare);
-  row.innerHTML=`<label class="field-label">Tipo<select class="text-input" data-order-type>${Object.entries(medranoOrderCategories).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label><label class="field-label">Producto o genética<select class="text-input" data-order-product></select></label><div class="custom-oil-order-fields" data-custom-oil-fields hidden><label class="field-label">Perfil de cannabinoides<select class="text-input" data-custom-oil-profile><option value="">Seleccionar</option>${fullSpectrumProfiles.filter(profile=>profile!=='Otro').map(profile=>`<option value="${profile}">${profile}</option>`).join('')}</select></label><label class="field-label">Ratio de cannabinoides<input class="text-input" data-custom-oil-ratio maxlength="60" placeholder="Ej.: 1:1 o 1:2:1"></label><label class="field-label">Concentración del aceite<select class="text-input" data-custom-oil-concentration></select></label><label class="field-label">Presentación<select class="text-input" data-custom-oil-presentation></select></label><label class="field-label">% de Rosin (resto BHO)<input class="text-input" type="number" min="0" max="100" step="any" placeholder="100 Rosin · 0 BHO" data-rosin-share></label><label class="field-label">Aceite portador<select class="text-input" data-custom-oil-base><option value="">Seleccionar</option>${oilBases.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')}</select></label></div><label class="field-label">Cantidad<input class="text-input" data-order-quantity type="number" min="0.01" step="0.01" inputmode="decimal"></label><span data-order-unit class="muted"></span><button class="secondary compact-button" data-remove-order-line type="button" aria-label="Quitar producto">Quitar</button>`;
+  row.innerHTML=`<label class="field-label">Tipo<select class="text-input" data-order-type>${Object.entries(medranoOrderCategories).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label><label class="field-label">Producto o genética<select class="text-input" data-order-product></select></label><div class="custom-oil-order-fields" data-custom-oil-fields hidden><label class="field-label">Perfil de cannabinoides<select class="text-input" data-custom-oil-profile><option value="">Seleccionar</option>${fullSpectrumProfiles.filter(profile=>profile!=='Otro').map(profile=>`<option value="${profile}">${profile}</option>`).join('')}</select></label><label class="field-label">Ratio de cannabinoides<input class="text-input" data-custom-oil-ratio maxlength="60" placeholder="Ej.: 1:1 o 1:2:1"></label><label class="field-label">Concentración del aceite<select class="text-input" data-custom-oil-concentration></select></label><label class="field-label">Presentación<select class="text-input" data-custom-oil-presentation></select></label><label class="field-label">Aceite portador<select class="text-input" data-custom-oil-base><option value="">Seleccionar</option>${oilBases.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')}</select></label></div><label class="field-label">Cantidad<input class="text-input" data-order-quantity type="number" min="0.01" step="0.01" inputmode="decimal"></label><span data-order-unit class="muted"></span><button class="secondary compact-button" data-remove-order-line type="button" aria-label="Quitar producto">Quitar</button>`;
   container.append(row);row.querySelector('[data-order-type]').value=item?.tipo||'flores';
   row.querySelector('[data-order-type]').onchange=()=>{row.querySelector('[data-order-product]').value='';updateMedranoMultiProduct(row)};
   row.querySelector('[data-order-product]').onchange=()=>{syncMedranoCustomOilFields(row);updateMedranoMultiUnit(row)};
   row.querySelector('[data-custom-oil-profile]').onchange=()=>{syncMedranoCustomOilFields(row,true);updateMedranoMultiUnit(row)};
   row.querySelector('[data-custom-oil-concentration]').onchange=()=>{syncMedranoCustomOilFields(row);updateMedranoMultiUnit(row)};
-  row.querySelector('[data-rosin-share]').oninput=()=>updateMedranoMultiUnit(row);
   for(const field of ['[data-custom-oil-ratio]','[data-custom-oil-presentation]','[data-custom-oil-base]'])row.querySelector(field).addEventListener(field.includes('ratio')?'input':'change',()=>updateMedranoMultiUnit(row));
   row.querySelector('[data-order-quantity]').oninput=()=>updateMedranoMultiUnit(row);
   row.querySelector('[data-remove-order-line]').onclick=()=>{row.remove();updateMedranoMultiTotal()};
   updateMedranoMultiProduct(row);
-  if(item){row.querySelector('[data-order-product]').value=item.pedido_laboratorio?'custom:oil':item.origen_id;row.querySelector('[data-order-quantity]').value=item.cantidad;if(item.pedido_laboratorio){const recipe=medranoCustomOilRecipe(item);row.querySelector('[data-rosin-share]').value=recipe.rosin_pct??'';row.querySelector('[data-custom-oil-profile]').value=recipe.perfil;syncMedranoCustomOilFields(row);row.querySelector('[data-custom-oil-ratio]').value=recipe.proporcion;row.querySelector('[data-custom-oil-concentration]').value=String(recipe.concentracion);syncMedranoCustomOilFields(row);row.querySelector('[data-custom-oil-presentation]').value=String(recipe.presentacion_ml);row.querySelector('[data-custom-oil-base]').value=recipe.base}updateMedranoMultiUnit(row)}
+  if(item){row.querySelector('[data-order-product]').value=item.pedido_laboratorio?'custom:oil':item.origen_id;row.querySelector('[data-order-quantity]').value=item.cantidad;if(item.pedido_laboratorio){const recipe=medranoCustomOilRecipe(item);row.querySelector('[data-custom-oil-profile]').value=recipe.perfil;syncMedranoCustomOilFields(row);row.querySelector('[data-custom-oil-ratio]').value=recipe.proporcion;row.querySelector('[data-custom-oil-concentration]').value=String(recipe.concentracion);syncMedranoCustomOilFields(row);row.querySelector('[data-custom-oil-presentation]').value=String(recipe.presentacion_ml);row.querySelector('[data-custom-oil-base]').value=recipe.base}updateMedranoMultiUnit(row)}
 }
 function openMedranoMultiDialog(order=null){
   if(!canManageMedrano()||!state.medranoMultiReady)return;
   if(!state.medranoCajaReady){alert('Primero aplicá la migración V3.24.0 de Caja y Tokens en Supabase.');return}
-  if(order?.estado==='dispensada'||order?.pago_estado==='historica'){alert('La comanda ya está cerrada.');return}
   if(order?.pago_estado==='pagada'){alert('Una comanda pagada no se puede editar. Si necesitás cancelarla, eliminála y los Tokens volverán al saldo del paciente.');return}
-  let pending;
-  try{pending=pendingMedranoOrder()}catch{alert('No se pudo leer el guardado pendiente del navegador. Revisá el almacenamiento antes de continuar.');return}
-  if(pending && order){alert('Abrí Nueva comanda para confirmar primero el guardado pendiente.');return}
   state.editMedranoMultiOrder=order;
-  state.medranoCreateAttempt=pending;
-  setMedranoCreatePending(false);
   $('medrano-multi-title').textContent=order?'Editar comanda':'Nueva comanda';
   $('medrano-multi-patient').innerHTML='<option value="">Seleccionar paciente</option>'+medranoSortedPatients().map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(medranoPatientName(p))}</option>`).join('');
   $('medrano-multi-patient').value=order?.paciente_id||'';
@@ -2487,78 +2259,9 @@ function openMedranoMultiDialog(order=null){
   $('medrano-multi-lines').innerHTML='';
   (order?.items?.length?order.items:[null]).forEach(addMedranoMultiLine);
   updateMedranoMultiTotal();
-  if(pending){
-    $('medrano-multi-title').textContent='Confirmar comanda pendiente';
-    $('medrano-multi-patient').value=pending.p_paciente;
-    $('medrano-multi-date').value=pending.p_fecha;
-    $('medrano-multi-lines').innerHTML='';
-    pending.p_items.forEach(addMedranoMultiLine);
-    updateMedranoMultiTotal();
-    setMedranoCreatePending(true);
-  }
   $('medrano-multi-dialog').showModal();
 }
-function medranoOrderAttemptKey(){return 'rainbows.comanda.v94.'+state.session.user.id}
-function pendingMedranoOrder(){
-  const key=medranoOrderAttemptKey();
-  const old=sessionStorage.getItem(key);
-  if(old){
-    const attempt=JSON.parse(old);
-    localStorage.setItem(key+':'+attempt.p_solicitud,old);
-    sessionStorage.removeItem(key);
-  }
-  for(let i=0;i<localStorage.length;i++){
-    const name=localStorage.key(i);
-    if(name?.startsWith(key+':')){
-      const attempt=JSON.parse(localStorage.getItem(name));
-      if(attempt)return attempt;
-    }
-  }
-  return null;
-}
-function setMedranoCreatePending(pending){
-  for(const id of ['medrano-multi-patient','medrano-multi-date','medrano-multi-add']) $(id).disabled=pending;
-  $('medrano-multi-lines').inert=pending;
-  $('medrano-multi-save').textContent=pending?'Reintentar guardado':'Guardar comanda';
-}
-async function confirmMedranoCreate(){
-  const attempt=state.medranoCreateAttempt;
-  let result;
-  try{
-    result=await db.rpc('crear_comanda_medrano_v87',attempt);
-  }catch{
-    throw new Error('No se pudo confirmar si se guardó. Tocá Reintentar guardado.');
-  }
-  if(result.error){
-    // Un error de PostgreSQL confirma que la transacción falló.
-    if(/^[0-9A-Z]{5}$/.test(result.error.code||'')&&!/^(08|57)/.test(result.error.code)){
-      localStorage.removeItem(medranoOrderAttemptKey()+':'+attempt.p_solicitud);
-      state.medranoCreateAttempt=null;
-      setMedranoCreatePending(false);
-      throw result.error;
-    }
-    if(result.error.code==='PGRST202'){
-      localStorage.removeItem(medranoOrderAttemptKey()+':'+attempt.p_solicitud);
-      state.medranoCreateAttempt=null;
-      setMedranoCreatePending(false);
-      throw new Error('Falta instalar el SQL de la versión 3.26.87.');
-    }
-    throw new Error('No se pudo confirmar si se guardó. Tocá Reintentar guardado.');
-  }
-  localStorage.removeItem(medranoOrderAttemptKey()+':'+attempt.p_solicitud);
-  state.medranoCreateAttempt=null;
-  setMedranoCreatePending(false);
-}
-async function finishMedranoMultiSave(){
-  state.editMedranoMultiOrder=null;
-  closeDialog('medrano-multi-dialog');
-  await refreshMedranoModules('orders');
-}
 async function saveMedranoMultiOrder(){
-  if(state.medranoCreateAttempt){
-    await confirmMedranoCreate();
-    return finishMedranoMultiSave();
-  }
   const patient=$('medrano-multi-patient').value;
   if(!patient)throw new Error('Seleccioná un paciente.');
   const rows=[...$('medrano-multi-lines').querySelectorAll('.medrano-multi-line')];
@@ -2569,28 +2272,16 @@ async function saveMedranoMultiOrder(){
   if(new Set(keys).size!==keys.length)throw new Error('El mismo producto está repetido: sumá las cantidades en una sola línea.');
   for(const item of items){
     const product=medranoCatalog(item.tipo,state.editMedranoMultiOrder).find(p=>p.id===(item.pedido_laboratorio?'custom:oil':item.origen_id)),customPrice=item.pedido_laboratorio?medranoCustomOilPrice(item.receta):null;
-    if(item.pedido_laboratorio&&item.receta?.rosin_pct==null&&!state.editMedranoMultiOrder?.items?.some(old=>old.preparacion_trabajo_id&&old.receta?.rosin_pct==null)){
-      throw new Error('Indicá el porcentaje de Rosin. Para BHO puro ingresá 0 y para Rosin puro, 100.');
-    }
     if(item.pedido_laboratorio&&!medranoCustomOilRecipeValid(item.receta))throw new Error('Completá perfil, ratio, concentración, presentación y aceite portador del aceite a pedido.');
-    if(item.pedido_laboratorio&&!customPrice)throw new Error('Revisá el porcentaje de Rosin y los precios de ambas resinas.');
+    if(item.pedido_laboratorio&&!customPrice)throw new Error('Configurá primero el precio general de Resina en la Lista de precios.');
     if(!item.pedido_laboratorio&&!product?.tokens)throw new Error(`Configurá el valor en Tokens de “${product?.name||'este producto'}” desde Lista de precios.`);
     if((item.pedido_laboratorio||product.unit==='unidades')&&!Number.isInteger(item.cantidad))throw new Error('Las unidades deben ser enteras.');
     const balance=product.custom?null:medranoOrderAvailability(item.tipo,product,state.editMedranoMultiOrder?.id);
     if(balance&&item.cantidad>balance.available)throw new Error(`Stock insuficiente de “${product.name}”. Disponible: ${balance.available.toLocaleString('es-AR',{maximumFractionDigits:2})} ${product.unit}. Solicitado: ${item.cantidad.toLocaleString('es-AR',{maximumFractionDigits:2})} ${product.unit}.`);
   }
-  const values={p_paciente:patient,p_fecha:$('medrano-multi-date').value,p_items:items};
-  if(state.editMedranoMultiOrder){
-    const q=await db.rpc('editar_comanda_v95',{p_id:state.editMedranoMultiOrder.id,p_revision:state.editMedranoMultiOrder.revision_edicion,...values});
-    if(q.error)throw q.error;
-  }else{
-    const attempt={p_solicitud:crypto.randomUUID(),...values};
-    localStorage.setItem(medranoOrderAttemptKey()+':'+attempt.p_solicitud,JSON.stringify(attempt));
-    state.medranoCreateAttempt=attempt;
-    setMedranoCreatePending(true);
-    await confirmMedranoCreate();
-  }
-  await finishMedranoMultiSave();
+  const q=await db.rpc('guardar_comanda_multiproducto',{p_id:state.editMedranoMultiOrder?.id||null,p_paciente:patient,p_fecha:$('medrano-multi-date').value,p_items:items});
+  if(q.error)throw q.error;
+  state.editMedranoMultiOrder=null;closeDialog('medrano-multi-dialog');await refreshMedranoModules('orders');
 }
 function openMedranoOrderDialog(order=null){
   if(state.medranoMultiReady&&(!order||order.multiple)){openMedranoMultiDialog(order);return}
@@ -2649,7 +2340,6 @@ async function deleteMedranoOrder(orderId,reason=''){
   if(!canManageMedrano())throw new Error('No tenés permiso para eliminar comandas.');
   const order=findEditableMedranoOrder(orderId);
   if(!order)throw new Error('No se encontró la comanda.');
-  if(order.multiple&&order.dispensada_at)throw new Error('La comanda ya fue dispensada.');
   const q=order.multiple?await db.rpc('eliminar_comanda_tokens',{p_id:order.id,p_motivo:reason.trim()||null}):await db.rpc('eliminar_comanda_medrano',{objetivo_id:order.id,motivo:reason.trim()||null});
   if(q.error)throw q.error;
   state.pendingDeleteMedranoOrder=null;
@@ -2674,7 +2364,7 @@ function openMedranoPaymentDialog(order){
   if(!order?.multiple||!state.medranoCajaReady)return;
   const patient=state.medranoPatients.find(p=>String(p.id)===String(order.paciente_id));
   const balance=Number(patient?.saldo_tokens)||0,total=Number(order.tokens_total)||0,missing=Math.max(total-balance,0);
-  state.pendingMedranoPayment={order,missing,total,patientId:order.paciente_id};
+  state.pendingMedranoPayment={order,missing};
   $('medrano-payment-title').textContent='Cobrar comanda';
   $('medrano-payment-summary').innerHTML=`<strong>${escapeHtml(order.paciente_nombre||medranoPatientName(patient))}</strong><br>${formatTokens(total)} · saldo actual ${formatTokens(balance)}<br>${missing?`A cobrar: <strong>${formatMoney(missing*1000)}</strong> (${formatTokens(missing)})`:'Se pagará completamente con el saldo de Tokens.'}`;
   $('medrano-payment-method-field').hidden=missing<=0;
@@ -2684,13 +2374,12 @@ function openMedranoPaymentDialog(order){
 }
 async function confirmMedranoPayment(){
   const pending=state.pendingMedranoPayment;if(!pending)return;
-  const q=await db.rpc('cobrar_comanda_v93',{p_id:pending.order.id,p_paciente:pending.patientId,p_total:pending.total,p_faltante:pending.missing,p_medio:pending.missing>0?$('medrano-payment-method').value:null});
+  const q=await db.rpc('pagar_comanda_multiproducto',{p_id:pending.order.id,p_medio:pending.missing>0?$('medrano-payment-method').value:null});
   if(q.error)throw q.error;
   state.pendingMedranoPayment=null;closeDialog('medrano-payment-dialog');await refreshMedranoModules('orders','cash','patients');
 }
 
 function medranoOrderOptionsHtml(order){
-  if(order.multiple&&order.dispensada_at)return '';
   const safeId=escapeHtml(order.id);
   const editable=!order.multiple||order.pago_estado!=='pagada';
   return `<details class="medrano-order-menu"><summary aria-label="Opciones de la comanda">⋮</summary><div class="medrano-order-menu-options">${editable?`<button type="button" data-edit-medrano-order="${safeId}">Editar</button>`:''}<button type="button" class="danger-text" data-delete-medrano-order="${safeId}">Eliminar</button></div></details>`;
@@ -2833,7 +2522,7 @@ function renderMedranoOrderHistory(medranoNav,bindModuleNav){
 function medranoDeletedOrdersTable(rows){
   return `<section class="panel stock-detail-panel" data-stock-table-tools><div class="stock-section-head"><div><h3>Auditoría del día</h3><p class="muted">${rows.length} registro${rows.length===1?'':'s'}</p></div></div>${stockTableToolbar('Buscar por producto, paciente, usuario o motivo...')}<div class="stock-table-wrap"><table class="stock-table medrano-deleted-orders-table">
       <thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="number">Tokens</th><th data-sort-type="text">Paciente</th><th data-sort-type="date">Fecha original</th><th data-sort-type="text">Eliminada por</th><th data-sort-type="date">Eliminada el</th><th data-sort-type="text">Motivo</th></tr></thead>
-      <tbody>${rows.length?rows.map(order=>`<tr><td>${medranoOrderProductCell(order)}</td><td data-sort-value="${Number(order.tokens_total)||0}">${medranoOrderTokensCell(order)}</td><td>${escapeHtml(order.nombre_paciente||'—')}</td><td data-sort-value="${escapeHtml(order.fecha||'')}">${order.fecha?parse(order.fecha).toLocaleDateString('es-AR'):'—'}</td><td>${escapeHtml(order.eliminada_por_nombre||'—')}</td><td data-sort-value="${escapeHtml(order.eliminada_at||'')}">${order.eliminada_at?fechaComprobante(order.eliminada_at):'—'}</td><td>${escapeHtml(order.motivo_eliminacion||'—')}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay comandas eliminadas.</td></tr>'}</tbody>
+      <tbody>${rows.length?rows.map(order=>`<tr><td>${medranoOrderProductCell(order)}</td><td data-sort-value="${Number(order.tokens_total)||0}">${medranoOrderTokensCell(order)}</td><td>${escapeHtml(order.nombre_paciente||'—')}</td><td data-sort-value="${escapeHtml(order.fecha||'')}">${order.fecha?parse(order.fecha).toLocaleDateString('es-AR'):'—'}</td><td>${escapeHtml(order.eliminada_por_nombre||'—')}</td><td data-sort-value="${escapeHtml(order.eliminada_at||'')}">${order.eliminada_at?new Date(order.eliminada_at).toLocaleString('es-AR'):'—'}</td><td>${escapeHtml(order.motivo_eliminacion||'—')}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay comandas eliminadas.</td></tr>'}</tbody>
     </table></div></section>`;
 }
 function renderMedranoDeletedOrders(medranoNav,bindModuleNav){
@@ -2852,7 +2541,7 @@ function renderMedranoOrderHistoryDay(medranoNav,bindModuleNav,dateKey){
     ${stockTableToolbar('Buscar por producto, cantidad, paciente o fecha...')}
     <div class="stock-table-wrap"><table class="stock-table medrano-orders-table medrano-order-history-table">
       <thead><tr><th data-sort-type="text">Producto</th><th data-sort-type="number">Tokens</th><th data-sort-type="text">Nombre de paciente</th><th data-sort-type="date">Fecha de comanda</th><th data-sort-type="date">Pagada el</th><th data-sort-type="date">Dispensada el</th><th data-sort-type="text">Confirmada por</th>${canManageMedrano()?'<th>Acciones</th>':''}</tr></thead>
-      <tbody>${rows.length?rows.map(o=>`<tr><td>${medranoOrderProductCell(o)}</td><td data-sort-value="${Number(o.tokens_total)||0}">${medranoOrderTokensCell(o)}</td><td>${escapeHtml(o.nombre_paciente||'—')}</td><td data-sort-value="${escapeHtml(o.fecha||'')}">${o.fecha?parse(o.fecha).toLocaleDateString('es-AR'):'—'}</td><td data-sort-value="${escapeHtml(o.pagada_at||'')}">${escapeHtml(medranoOrderPaidAt(o))}</td><td data-sort-value="${escapeHtml(o.dispensada_at||'')}">${o.dispensada_at?fechaComprobante(o.dispensada_at):'—'}</td><td>${escapeHtml(o.dispensada_por_nombre||'—')}</td>${canManageMedrano()?`<td>${medranoOrderOptionsHtml(o)}</td>`:''}</tr>`).join(''):`<tr data-empty-row="1"><td colspan="${canManageMedrano()?8:7}">No hay comandas dispensadas para esta fecha.</td></tr>`}</tbody>
+      <tbody>${rows.length?rows.map(o=>`<tr><td>${medranoOrderProductCell(o)}</td><td data-sort-value="${Number(o.tokens_total)||0}">${medranoOrderTokensCell(o)}</td><td>${escapeHtml(o.nombre_paciente||'—')}</td><td data-sort-value="${escapeHtml(o.fecha||'')}">${o.fecha?parse(o.fecha).toLocaleDateString('es-AR'):'—'}</td><td data-sort-value="${escapeHtml(o.pagada_at||'')}">${escapeHtml(medranoOrderPaidAt(o))}</td><td data-sort-value="${escapeHtml(o.dispensada_at||'')}">${o.dispensada_at?new Date(o.dispensada_at).toLocaleString('es-AR'):'—'}</td><td>${escapeHtml(o.dispensada_por_nombre||'—')}</td>${canManageMedrano()?`<td>${medranoOrderOptionsHtml(o)}</td>`:''}</tr>`).join(''):`<tr data-empty-row="1"><td colspan="${canManageMedrano()?8:7}">No hay comandas dispensadas para esta fecha.</td></tr>`}</tbody>
     </table></div>
   </section>`;
   bindModuleNav();bindStockTableTools(app);
@@ -2939,28 +2628,17 @@ function renderMedranoDispensaryHistory(medranoNav,bindModuleNav){
 }
 
 function medranoFlowerTokenPrice(size){return Number(state.medranoFlowerPrices.find(row=>row.tamano===size)?.tokens_por_gramo)||0}
-function oilPriceRows(product,common){
-  const lots=state.medranoLabItems.filter(x=>x.activo&&x.categoria==='aceites'&&x.catalogo_producto_id===product.id&&!x.es_aceite_base);
-  const dimensions=medranoOilPriceDimensions(product.nombre);
-  if(!lots.length&&dimensions){
-    return [100,0].map(rosin_pct=>({...common,automatic:true,name:common.name+' · '+resinLabel(rosin_pct),
-      tokens:medranoCustomOilPrice({...dimensions,rosin_pct})?.tokens||0}));
-  }
-  if(!lots.length)return [common];
-  if(!dimensions&&!lots.some(lot=>lot.concentracion_denominador>1&&lot.presentacion_cantidad>0))return [common];
-  return lots.map(lot=>({...common,automatic:true,lotId:lot.id,share:lot.rosin_pct,
-    name:[common.name,lot.lote,resinLabel(lot.rosin_pct)].filter(Boolean).join(' · '),
-    tokens:Number(lot.tokens_por_unidad)||0}));
+function medranoCategoryTokenPrice(category){return Number(state.medranoCategoryPrices.find(row=>row.categoria===category)?.tokens_por_unidad)||0}
+function medranoAutomaticOilPrice(name){
+  const dimensions=medranoOilPriceDimensions(name),resinTokens=medranoCategoryTokenPrice('resina');
+  if(!dimensions||resinTokens<=0)return null;
+  const resinGrams=dimensions.presentacion_ml/dimensions.concentracion;
+  return {tokens:Math.round(resinTokens*resinGrams*100)/100,resinGrams,...dimensions};
 }
-const medranoCatalogCategoryLabels={resina:'Resina',aceites:'Aceites',cremas:'Cremas y otros preparados',capsulas:'Cápsulas',mostrador:'Mostrador'};
+const medranoCatalogCategoryLabels={resina:'Resina',aceites:'Aceites',cremas:'Cremas',capsulas:'Cápsulas',mostrador:'Mostrador'};
 function medranoTokenPriceRows(){
   const flowers=Object.entries(stockLotSizes).map(([size,label])=>{const row=state.medranoFlowerPrices.find(item=>item.tamano===size);return{type:'flores',id:row?.id||'',size,category:'Flores',name:`Flores ${label}`,unit:'g',tokens:Number(row?.tokens_por_gramo)||0,active:true}});
-  const catalog=state.medranoProductCatalog.flatMap(product=>{
-    const common={type:product.categoria,id:product.id,parent:product.precio_de_v106,category:product.familia_v106||medranoCatalogCategoryLabels[product.categoria]||product.categoria,
-      name:formatMeasurementText(product.nombre),unit:product.unidad==='unidades'?'unidad':product.unidad,
-      tokens:Number(product.tokens_por_unidad)||0,active:product.activo!==false};
-    return product.categoria==='aceites'?oilPriceRows(product,common):[common];
-  });
+  const catalog=state.medranoProductCatalog.map(product=>{const oilPrice=product.categoria==='aceites'?medranoAutomaticOilPrice(product.nombre):null;return{type:product.categoria,id:product.id,category:medranoCatalogCategoryLabels[product.categoria]||product.categoria,name:formatMeasurementText(product.nombre),unit:product.unidad==='unidades'?'unidad':product.unidad,tokens:product.categoria==='resina'?medranoCategoryTokenPrice('resina'):(oilPrice?.tokens??Number(product.tokens_por_unidad))||0,active:product.activo!==false,automatic:Boolean(oilPrice),resinGrams:oilPrice?.resinGrams||0}});
   return [...flowers,...catalog].sort((a,b)=>a.category.localeCompare(b.category,'es')||a.name.localeCompare(b.name,'es'));
 }
 function medranoMoneyInputFormat(value){
@@ -2980,12 +2658,11 @@ function medranoCashMovementDay(movement){return medranoJobDay(movement?.created
 function medranoTokenMovementDay(movement){return medranoJobDay(movement?.created_at)}
 function medranoTokenMovementsForDay(day){return (state.medranoTokenMovements||[]).filter(movement=>medranoTokenMovementDay(movement)===day)}
 function medranoCashSigned(movement){return (movement?.tipo==='ingreso'?1:-1)*Number(movement?.monto||0)}
-function medranoCashBalance(medium){return medranoCashDaySummary(medranoCashTodayKey())[medium].final}
+function medranoCashBalance(medium){if(medium==='digital')return medranoCashDaySummary(medranoCashTodayKey()).digital.final;return state.medranoCajaMovements.filter(m=>m.medio===medium).reduce((sum,m)=>sum+medranoCashSigned(m),0)}
 function medranoCashDaySummary(day){
   const rows=state.medranoCajaMovements.filter(m=>medranoCashMovementDay(m)===day);
-  const previous=(state.medranoCashClosings||[]).filter(c=>c.fecha<day).sort((a,b)=>b.fecha.localeCompare(a.fecha))[0];
   const medium=medio=>{
-    const initial=medio==='digital'?0:state.medranoCajaMovements.filter(m=>m.medio===medio&&medranoCashMovementDay(m)<day&&(!previous||medranoCashMovementDay(m)>previous.fecha)).reduce((sum,m)=>sum+medranoCashSigned(m),Number(previous?.efectivo_real||0));
+    const initial=medio==='digital'?0:state.medranoCajaMovements.filter(m=>m.medio===medio&&medranoCashMovementDay(m)<day).reduce((sum,m)=>sum+medranoCashSigned(m),0);
     const dailyRows=rows.filter(m=>medio!=='digital'||m.origen!=='arqueo');
     const income=dailyRows.filter(m=>m.medio===medio&&m.tipo==='ingreso').reduce((sum,m)=>sum+Number(m.monto||0),0);
     const expense=dailyRows.filter(m=>m.medio===medio&&m.tipo==='egreso').reduce((sum,m)=>sum+Number(m.monto||0),0);
@@ -3007,12 +2684,12 @@ function medranoCashMovementDetail(movement){
 }
 function medranoCashMovementTable(rows,dateColumn=false){
   const users=new Map((state.perfiles||[]).map(profile=>[String(profile.id),profile.nombre||profile.email||'Usuario']));
-  return `<div class="stock-table-wrap"><table class="stock-table caja-movements-table"><thead><tr><th>${dateColumn?'Fecha y hora':'Hora'}</th><th>Tipo</th><th>Medio</th><th>Concepto</th><th>Detalle de la comanda</th><th>Tokens</th><th>Monto</th><th>Registrado por</th></tr></thead><tbody>${rows.length?rows.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('es-AR',{hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires',...(dateColumn?{}:{hour:'2-digit',minute:'2-digit'})})}</td><td>${m.tipo==='ingreso'?'Ingreso':'Egreso'}</td><td>${m.medio==='efectivo'?'Efectivo':'Digital'}</td><td>${escapeHtml(m.concepto)}</td><td>${medranoCashMovementDetail(m)}</td><td>${m.tokens?formatTokens(m.tokens):'—'}</td><td class="${m.tipo==='ingreso'?'cash-positive':'cash-negative'}">${m.tipo==='ingreso'?'+':'−'} ${formatMoney(m.monto)}</td><td>${escapeHtml(users.get(String(m.creado_por))||'Usuario')}</td></tr>`).join(''):'<tr><td colspan="8" class="muted">Todavía no hay movimientos en este día.</td></tr>'}</tbody></table></div>`;
+  return `<div class="stock-table-wrap"><table class="stock-table caja-movements-table"><thead><tr><th>${dateColumn?'Fecha y hora':'Hora'}</th><th>Tipo</th><th>Medio</th><th>Concepto</th><th>Detalle de la comanda</th><th>Tokens</th><th>Monto</th><th>Registrado por</th></tr></thead><tbody>${rows.length?rows.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',...(dateColumn?{}:{hour:'2-digit',minute:'2-digit'})})}</td><td>${m.tipo==='ingreso'?'Ingreso':'Egreso'}</td><td>${m.medio==='efectivo'?'Efectivo':'Digital'}</td><td>${escapeHtml(m.concepto)}</td><td>${medranoCashMovementDetail(m)}</td><td>${m.tokens?formatTokens(m.tokens):'—'}</td><td class="${m.tipo==='ingreso'?'cash-positive':'cash-negative'}">${m.tipo==='ingreso'?'+':'−'} ${formatMoney(m.monto)}</td><td>${escapeHtml(users.get(String(m.creado_por))||'Usuario')}</td></tr>`).join(''):'<tr><td colspan="8" class="muted">Todavía no hay movimientos en este día.</td></tr>'}</tbody></table></div>`;
 }
 function medranoTokenMovementTable(rows,dateColumn=false){
   const patients=new Map((state.medranoPatients||[]).map(patient=>[String(patient.id),medranoPatientName(patient)]));
   const sorted=[...(rows||[])].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
-  return `<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th>${dateColumn?'Fecha y hora':'Hora'}</th><th>Paciente</th><th>Movimiento</th><th>Detalle</th><th>Saldo</th></tr></thead><tbody>${sorted.length?sorted.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('es-AR',{hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires',...(dateColumn?{}:{hour:'2-digit',minute:'2-digit'})})}</td><td>${escapeHtml(patients.get(String(m.paciente_id))||'Paciente')}</td><td>${Number(m.tokens)>0?'+':''}${formatTokens(m.tokens)}</td><td>${escapeHtml(m.detalle)}</td><td>${formatTokens(m.saldo_nuevo)}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Todavía no hay movimientos de Tokens en este día.</td></tr>'}</tbody></table></div>`;
+  return `<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th>${dateColumn?'Fecha y hora':'Hora'}</th><th>Paciente</th><th>Movimiento</th><th>Detalle</th><th>Saldo</th></tr></thead><tbody>${sorted.length?sorted.map(m=>`<tr><td>${new Date(m.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',...(dateColumn?{}:{hour:'2-digit',minute:'2-digit'})})}</td><td>${escapeHtml(patients.get(String(m.paciente_id))||'Paciente')}</td><td>${Number(m.tokens)>0?'+':''}${formatTokens(m.tokens)}</td><td>${escapeHtml(m.detalle)}</td><td>${formatTokens(m.saldo_nuevo)}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Todavía no hay movimientos de Tokens en este día.</td></tr>'}</tbody></table></div>`;
 }
 function medranoCashClosingForDay(day){return (state.medranoCashClosings||[]).find(closing=>closing.fecha===day)||null}
 function medranoCashDifference(value){
@@ -3022,180 +2699,69 @@ function medranoCashDifference(value){
 function medranoCashClosingMarkup(closing){
   if(!closing)return '';
   const user=(state.perfiles||[]).find(profile=>String(profile.id)===String(closing.cerrado_por));
-  return `<section class="panel caja-closing-card"><div class="stock-section-head"><div><h3 class="status-heading-completed">Arqueo realizado</h3><p class="muted">${new Date(closing.created_at).toLocaleString('es-AR',{hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'})} · ${escapeHtml(user?.nombre||user?.email||'Administrador')}</p></div><span class="preparation-badge preparation-listo">Caja cerrada</span></div><div class="stock-table-wrap"><table class="stock-table caja-closing-table"><thead><tr><th>Medio</th><th>Esperado</th><th>Real</th><th>Diferencia</th></tr></thead><tbody><tr><td>Efectivo</td><td>${formatMoney(closing.efectivo_esperado)}</td><td><strong>${formatMoney(closing.efectivo_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_efectivo)}</td></tr><tr><td>${closing.digital_diario?'Digital del día':'Digital (arqueo anterior)'}</td><td>${formatMoney(closing.digital_esperado)}</td><td><strong>${formatMoney(closing.digital_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_digital)}</td></tr></tbody></table></div>${closing.observaciones?`<p class="caja-closing-notes"><strong>Observaciones:</strong> ${escapeHtml(closing.observaciones)}</p>`:''}</section>`;
+  return `<section class="panel caja-closing-card"><div class="stock-section-head"><div><h3 class="status-heading-completed">Arqueo realizado</h3><p class="muted">${new Date(closing.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})} · ${escapeHtml(user?.nombre||user?.email||'Administrador')}</p></div><span class="preparation-badge preparation-listo">Caja cerrada</span></div><div class="stock-table-wrap"><table class="stock-table caja-closing-table"><thead><tr><th>Medio</th><th>Esperado</th><th>Real</th><th>Diferencia</th></tr></thead><tbody><tr><td>Efectivo</td><td>${formatMoney(closing.efectivo_esperado)}</td><td><strong>${formatMoney(closing.efectivo_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_efectivo)}</td></tr><tr><td>${closing.digital_diario?'Digital del día':'Digital (arqueo anterior)'}</td><td>${formatMoney(closing.digital_esperado)}</td><td><strong>${formatMoney(closing.digital_real)}</strong></td><td>${medranoCashDifference(closing.diferencia_digital)}</td></tr></tbody></table></div>${closing.observaciones?`<p class="caja-closing-notes"><strong>Observaciones:</strong> ${escapeHtml(closing.observaciones)}</p>`:''}</section>`;
 }
 function openMedranoCashDialog(){
-  return prepararFormularioCaja('registrar_movimiento_caja',()=>{
   $('medrano-cash-type').value='ingreso';$('medrano-cash-method').value='efectivo';$('medrano-cash-amount').value='';$('medrano-cash-concept').value='';$('medrano-cash-dialog').showModal();
-  });
 }
 function updateMedranoCashClosingDifference(){
-  $('medrano-cash-closing-difference').textContent='Las diferencias se calculan en la base al confirmar y quedan en el historial.';
+  const expected=medranoCashDaySummary(medranoCashTodayKey());
+  const cash=medranoMoneyInputNumber($('medrano-cash-closing-cash').value),digital=medranoMoneyInputNumber($('medrano-cash-closing-digital').value);
+  const cashDifference=Number.isFinite(cash)?cash-expected.efectivo.final:0;
+  const digitalDifference=Number.isFinite(digital)?digital-expected.digital.final:0;
+  $('medrano-cash-closing-difference').innerHTML=`Diferencia de Efectivo: <strong>${medranoCashDifference(cashDifference)}</strong><br>Diferencia Digital del día: <strong>${medranoCashDifference(digitalDifference)}</strong>`;
 }
 function openMedranoCashClosingDialog(){
   if(currentRole()!=='administrador')return;
-  const todayKey=medranoCashTodayKey();
+  const todayKey=medranoCashTodayKey(),summary=medranoCashDaySummary(todayKey);
   state.medranoCashClosingDay=todayKey;
   if(medranoCashClosingForDay(todayKey)){alert('La Caja de hoy ya fue cerrada.');return}
-  $('medrano-cash-closing-expected').textContent='Contá el efectivo y verificá los ingresos digitales de hoy.';
-  $('medrano-cash-closing-cash').value='';
-  $('medrano-cash-closing-digital').value='';
+  $('medrano-cash-closing-expected').innerHTML=`Esperado en Efectivo: <strong>${formatMoney(summary.efectivo.final)}</strong><br>Digital esperado del día: <strong>${formatMoney(summary.digital.final)}</strong>`;
+  setMedranoMoneyInput($('medrano-cash-closing-cash'),Math.max(summary.efectivo.final,0));
+  setMedranoMoneyInput($('medrano-cash-closing-digital'),Math.max(summary.digital.final,0));
   $('medrano-cash-closing-notes').value='';updateMedranoCashClosingDifference();$('medrano-cash-closing-dialog').showModal();
 }
 async function saveMedranoCashClosing(){
   if(state.medranoCashClosingDay!==medranoCashTodayKey())throw new Error('Cambió el día. Cerrá esta ventana y volvé a abrir el arqueo.');
-  if(!$('medrano-cash-closing-cash').value.trim()||!$('medrano-cash-closing-digital').value.trim())throw new Error('Completá ambos importes contados, incluso si son cero.');
   const cash=medranoMoneyInputNumber($('medrano-cash-closing-cash').value),digital=medranoMoneyInputNumber($('medrano-cash-closing-digital').value);
   if(!Number.isFinite(cash)||cash<0||!Number.isFinite(digital)||digital<0)throw new Error('Ingresá los montos reales de Efectivo y Digital.');
   if(!confirm('¿Confirmar el arqueo y cerrar la Caja de hoy? Después no podrán registrarse más movimientos durante esta jornada.'))return;
-  const q=await db.rpc('arqueo_contado_v93',{p_efectivo_real:cash,p_digital_real:digital,p_fecha:state.medranoCashClosingDay,p_observaciones:$('medrano-cash-closing-notes').value.trim()||null});
+  const q=await db.rpc('cerrar_caja_medrano_diaria_digital',{p_efectivo_real:cash,p_digital_real:digital,p_fecha:state.medranoCashClosingDay,p_observaciones:$('medrano-cash-closing-notes').value.trim()||null});
   if(q.error)throw q.error;closeDialog('medrano-cash-closing-dialog');await refreshMedranoModules('cash');
-}
-const aperturasCaja=new Set();
-async function prepararFormularioCaja(operacion,abrir){
-  if(aperturasCaja.has(operacion))return;
-  aperturasCaja.add(operacion);
-  try{await resolverIntentoPendiente(operacion);abrir()}
-  catch(e){alert(e.message||'Revisá la conexión antes de abrir Caja.')}
-  finally{aperturasCaja.delete(operacion)}
-}
-function fechaComprobante(creado){
-  return new Date(creado).toLocaleString('es-AR',{hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'});
-}
-async function resolverIntentoPendiente(operacion){
-  const key='rainbows.caja.v94.'+state.session.user.id+'.'+operacion;
-  const previo=JSON.parse(sessionStorage.getItem(key)||'null');
-  if(!previo)return;
-  const consulta=await db.rpc('resolver_intento_caja_v94',{p_intento:previo.id});
-  if(consulta.error)throw new Error('Hay un movimiento anterior sin confirmar. Revisá la conexión y volvé a abrir.');
-  sessionStorage.removeItem(key);
-  const detalle=previo.datos.p_tokens!=null?previo.datos.p_tokens+' Tokens':formatMoney(previo.datos.p_monto);
-  alert(consulta.data.numero
-    ?`El movimiento anterior de ${detalle} quedó registrado con comprobante ${consulta.data.numero} el ${fechaComprobante(consulta.data.creado)}.`
-    :`El movimiento anterior de ${detalle} no llegó a registrarse y quedó anulado. Cargalo de nuevo si corresponde.`);
-}
-
-async function registrarCajaConReintento(operacion,datos){
-  const key='rainbows.caja.v94.'+state.session.user.id+'.'+operacion;
-  const previo=JSON.parse(sessionStorage.getItem(key)||'null');
-  if(previo && JSON.stringify(previo.datos)!==JSON.stringify(datos)){
-    const consulta=await db.rpc('resolver_intento_caja_v94',{p_intento:previo.id});
-    if(consulta.error)throw consulta.error;
-    sessionStorage.removeItem(key);
-    const detalle=previo.datos.p_tokens!=null?previo.datos.p_tokens+' Tokens':formatMoney(previo.datos.p_monto);
-    throw new Error(consulta.data.numero
-      ?`El movimiento anterior de ${detalle} quedó registrado con comprobante ${consulta.data.numero} el ${fechaComprobante(consulta.data.creado)}. Los nuevos datos siguen sin guardar. Revisá el saldo antes de continuar.`
-      :'El intento anterior quedó cancelado. Revisá el importe y confirmá para registrar el nuevo.');
-  }
-  const intento=previo||{id:crypto.randomUUID(),datos};
-  sessionStorage.setItem(key,JSON.stringify(intento));
-  const args={p_intento:intento.id,p_operacion:operacion,p_datos:datos,p_anterior:null};
-  for(;;){
-    const resultado=await db.rpc('registrar_caja_v93',args);
-    if(resultado.error){
-      if(/^[0-9A-Z]{5}$/.test(resultado.error.code||'')&&!/^(08|57)/.test(resultado.error.code))sessionStorage.removeItem(key);
-      return resultado;
-    }
-    if(resultado.data?.numero){
-      sessionStorage.removeItem(key);
-      if(resultado.data.reutilizado)alert('El movimiento ya estaba registrado. Comprobante '+resultado.data.numero+' del '+fechaComprobante(resultado.data.creado)+'.');
-      return resultado;
-    }
-    const numero=resultado.data?.anterior;
-    if(!numero)throw new Error('No se pudo confirmar el comprobante. Volvé a intentar.');
-    if(!confirm(`Ya existe el comprobante ${numero} del ${fechaComprobante(resultado.data.creado)}. ¿Confirmás que es una NUEVA operación por el mismo importe?`)){
-      sessionStorage.removeItem(key);
-      throw new Error('No se agregó otro movimiento. Comprobante anterior: '+numero);
-    }
-    args.p_anterior=numero;
-  }
 }
 async function saveMedranoCashMovement(){
   const amount=medranoMoneyInputNumber($('medrano-cash-amount').value),concept=$('medrano-cash-concept').value.trim();
   if(!Number.isFinite(amount)||amount<=0||!concept)throw new Error('Completá un monto válido y el concepto.');
-  const q=await registrarCajaConReintento('registrar_movimiento_caja',{p_tipo:$('medrano-cash-type').value,p_medio:$('medrano-cash-method').value,p_monto:amount,p_concepto:concept});
+  const q=await db.rpc('registrar_movimiento_caja',{p_tipo:$('medrano-cash-type').value,p_medio:$('medrano-cash-method').value,p_monto:amount,p_concepto:concept});
   if(q.error)throw q.error;closeDialog('medrano-cash-dialog');await refreshMedranoModules('cash');
 }
 function updateMedranoCreditTotal(){$('medrano-credit-total').textContent=`Importe: ${formatMoney((Number($('medrano-credit-tokens').value)||0)*1000)}`}
 function openMedranoCreditDialog(){
-  return prepararFormularioCaja('acreditar_tokens_paciente',()=>{
   $('medrano-credit-patient').innerHTML='<option value="">Seleccionar paciente</option>'+state.medranoPatients.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(medranoPatientName(p))} · saldo ${formatTokens(p.saldo_tokens)}</option>`).join('');
   $('medrano-credit-tokens').value='';$('medrano-credit-method').value='efectivo';$('medrano-credit-detail').value='';updateMedranoCreditTotal();$('medrano-credit-dialog').showModal();
-  });
 }
 async function saveMedranoCredit(){
   const patient=$('medrano-credit-patient').value,tokens=Number($('medrano-credit-tokens').value);
   if(!patient||!Number.isInteger(tokens)||tokens<=0)throw new Error('Seleccioná un paciente e ingresá una cantidad entera de Tokens.');
-  const q=await registrarCajaConReintento('acreditar_tokens_paciente',{p_paciente:patient,p_tokens:tokens,p_medio:$('medrano-credit-method').value,p_detalle:$('medrano-credit-detail').value.trim()||null});
+  const q=await db.rpc('acreditar_tokens_paciente',{p_paciente:patient,p_tokens:tokens,p_medio:$('medrano-credit-method').value,p_detalle:$('medrano-credit-detail').value.trim()||null});
   if(q.error)throw q.error;closeDialog('medrano-credit-dialog');await refreshMedranoModules('cash','patients');
 }
-function readTokenPrice(raw){
-  const text=String(raw??'').trim();
-  if(!/^(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/.test(text))
-    throw new Error('Ingresá los tokens sin separador de miles y con hasta dos decimales. Por ejemplo, 3,25.');
-  const tokens=Number(text.replace(',','.'));
-  if(!Number.isSafeInteger(Math.round(tokens*100)))throw new Error('Revisá el importe.');
-  return tokens;
-}
-function tokenPriceKey(b){return b.dataset.tokenType+'/'+(b.dataset.tokenSize||b.dataset.tokenId)}
-function capturePriceDrafts(){
-  const drafts=new Map();
-  const table=app.querySelector('[data-price-owner]');
-  if(!table||table.dataset.priceOwner!==state.session?.user?.id)return drafts;
-  table.querySelectorAll('[data-save-token-price]').forEach(button=>{
-    const input=button.closest('tr').querySelector('[data-token-price]');
-    if(!input.disabled&&input.value!==input.defaultValue)drafts.set(tokenPriceKey(button),{raw:input.value,initial:input.defaultValue,focused:input===document.activeElement});
-  });
-  return drafts;
-}
 async function saveMedranoTokenPrice(button){
-  if(currentRole()!=='administrador')throw new Error('Solo un administrador puede cambiar precios.');
-  const tr=button.closest('tr'),input=tr.querySelector('[data-token-price]'),tokens=readTokenPrice(input.value);
-  const {tokenType:type,tokenId:id,tokenSize:size}=button.dataset;
-  const name=tr.querySelector('strong').textContent;
-  if(!tokens&&!confirm('¿Dejar '+name+' sin precio? No podrá usarse en nuevas comandas.'))return;
-  const search=app.querySelector('[data-stock-search]')?.value||'';
-  input.disabled=true;
-  try{
-    const q=await db.rpc('guardar_precio_lista_medrano',{p_tipo:type,p_id:id||null,p_tamano:size||null,p_tokens:tokens});
-    if(q.error)throw q.error;
-    await refreshMedranoModules('catalog','orders','inventory');
-    const saved=type==='flores'?state.medranoFlowerPrices.find(p=>p.tamano===size)?.tokens_por_gramo:
-      state.medranoProductCatalog.find(p=>p.id===id)?.tokens_por_unidad;
-    if(saved==null||Number(saved)!==tokens)throw new Error('No se pudo verificar el nuevo precio de '+name+'. Actualizá la lista antes de intentar otra vez.');
-    const status=$('price-feedback');
-    if(status){
-      status.textContent=name+' · Guardado en '+formatTokens(tokens)+' ('+formatMoney(tokens*1000)+')';
-      const field=app.querySelector('[data-stock-search]');
-      if(field&&search){field.value=search;field.dispatchEvent(new Event('input'))}
-    }
-  }finally{input.disabled=false}
-}
-function bindPriceEditors(drafts){
-  const buttons=[...app.querySelectorAll('[data-save-token-price]')];
-  for(const button of buttons){
-    const input=button.closest('tr').querySelector('[data-token-price]');
-    const draft=drafts.get(tokenPriceKey(button));
-    if(draft&&draft.initial===input.defaultValue){
-      input.value=draft.raw;
-      if(draft.focused)input.focus({preventScroll:true});
-    }
-    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}};
-    button.onclick=async()=>{
-      button.disabled=true;
-      try{await saveMedranoTokenPrice(button)}
-      catch(e){alert(e.message||'No se pudo guardar el valor.')}
-      finally{button.disabled=false}
-    };
+  const input=button.closest('tr').querySelector('[data-token-price]'),tokens=Number(input.value);
+  if(!Number.isFinite(tokens)||tokens<0)throw new Error('Ingresá un valor de Tokens válido.');
+  const q=await db.rpc('guardar_precio_lista_medrano',{p_tipo:button.dataset.tokenType,p_id:button.dataset.tokenId||null,p_tamano:button.dataset.tokenSize||null,p_tokens:tokens});
+  if(q.error)throw q.error;
+  if(button.dataset.tokenType==='flores'){
+    const row=state.medranoFlowerPrices.find(item=>item.tamano===button.dataset.tokenSize);if(row)row.tokens_por_gramo=tokens;else state.medranoFlowerPrices.push({tamano:button.dataset.tokenSize,tokens_por_gramo:tokens});
+  }else if(button.dataset.tokenType==='resina'){
+    const row=state.medranoCategoryPrices.find(item=>item.categoria==='resina');if(row)row.tokens_por_unidad=tokens;else state.medranoCategoryPrices.push({categoria:'resina',tokens_por_unidad:tokens});
+    app.querySelectorAll('[data-save-token-price][data-token-type="resina"]').forEach(resinButton=>{const resinRow=resinButton.closest('tr'),resinInput=resinRow.querySelector('[data-token-price]'),resinMoney=resinRow.querySelector('[data-token-money]');resinInput.value=String(tokens);resinInput.closest('td').dataset.sortValue=String(tokens);resinMoney.textContent=formatMoney(tokens*1000);resinMoney.dataset.sortValue=String(tokens*1000)});
+  }else{
+    const row=state.medranoProductCatalog.find(item=>String(item.id)===String(button.dataset.tokenId));if(row)row.tokens_por_unidad=tokens;
   }
-  app.querySelectorAll('[data-price-source]').forEach(link=>link.onclick=()=>{
-    const target=buttons.find(b=>b.dataset.tokenId===link.dataset.priceSource);
-    if(!target)return alert('La ficha de origen no está disponible. Actualizá la lista.');
-    const search=app.querySelector('[data-stock-search]');
-    if(search){search.value='';search.dispatchEvent(new Event('input'))}
-    const field=target.closest('tr').querySelector('[data-token-price]');
-    field.scrollIntoView({block:'center'});field.focus();field.select();
-  });
+  const tableRow=button.closest('tr'),money=tableRow.querySelector('[data-token-money]');if(money){money.textContent=formatMoney(tokens*1000);money.dataset.sortValue=String(tokens*1000)}
+  input.closest('td').dataset.sortValue=String(tokens);
+  await refreshMedranoModules('catalog','orders');
 }
 function openMedranoCatalogDialog(){
   $('medrano-catalog-category').value='aceites';
@@ -3215,35 +2781,11 @@ async function saveMedranoCatalogProduct(){
 function renderMedranoPriceList(medranoNav,bindModuleNav){
   $('screen-title').textContent='Lista de precios';
   if(!state.medranoPriceListReady){app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2></div></section><section class="panel error-panel"><strong>Falta actualizar el catálogo de productos.</strong><p>Aplicá la migración V3.25.1 en Supabase y luego tocá Reintentar.</p><button id="medrano-retry-load" class="primary compact-button" type="button">Reintentar</button></section>`;bindModuleNav();$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};bindMedranoLoadRetry();return}
-  const drafts=capturePriceDrafts();
-  const prices=medranoTokenPriceRows(),editable=currentRole()==='administrador';
-  app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2><p class="muted">Catálogo central · 1 Token = $1.000 · Rosin y BHO tienen precios por gramo independientes. Los productos nuevos elaborados aparecen automáticamente como “Sin precio” salvo que tengan cálculo automático. Los aceites se calculan por lote. Sin lote se muestran las dos referencias puras.</p></div>${editable?'<button id="medrano-catalog-add" class="primary compact-button" type="button">+ Agregar producto</button>':''}</section>
-  <p id="price-feedback" role="status">${editable?'Ingresá los tokens con coma o punto y tocá Guardar en la misma fila.':'Solo Administración puede modificar los precios.'}</p>
-  <section data-price-owner="${escapeHtml(state.session?.user?.id||'')}" class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.parent?`<br>Precio de ${escapeHtml(state.medranoProductCatalog.find(c=>c.id===p.parent)?.nombre||'otra ficha')}`:''}${editable&&p.parent?`<br><button class="secondary compact-button" data-price-source="${escapeHtml(p.parent)}">Ir al precio principal</button>`:''}${editable&&['cremas' ,'capsulas'].includes(p.type)?`<br><button type="button" class="secondary compact-button" data-link-rate="${escapeHtml(p.id)}">${p.parent?'Cambiar vínculo':'Compartir precio'}</button>`:''}${editable&&p.lotId&&p.share==null?`<br><button type="button" class="secondary compact-button" data-oil-source="${escapeHtml(p.lotId)}">Indicar origen</button>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic||p.parent||!editable?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="text" inputmode="decimal" autocomplete="off" aria-label="Tokens de ${escapeHtml(p.name)}" value="${String(p.tokens).replace('.',',')}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span><br><small>Depende de Rosin y Resina BHO</small>':!editable||p.parent?'':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
-  bindModuleNav();bindStockTableTools(app);$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};if(editable)$('medrano-catalog-add').onclick=openMedranoCatalogDialog;
-  if(prices.some(p=>p.active&&!(p.tokens>0))){
-    const search=app.querySelector('[data-stock-search]');
-    if(search){
-      const pending=document.createElement('button');
-      pending.type='button';pending.className='secondary compact-button';pending.textContent='Sin precio ('+prices.filter(p=>p.active&&!(p.tokens>0)).length+')';
-      pending.onclick=()=>{search.value=search.value==='Sin precio'?'':'Sin precio';search.dispatchEvent(new Event('input',{bubbles:true}))};
-      search.after(pending);
-    }
-  }
-  app.querySelectorAll('[data-link-rate]').forEach(b=>b.onclick=()=>openPriceLink(b.dataset.linkRate));
-  const bases=state.medranoLabItems.filter(x=>x.activo&&x.es_aceite_base&&x.rosin_pct==null);
-  if(editable&&bases.length)app.insertAdjacentHTML('beforeend',`<section class="panel"><h3>Aceites base sin origen</h3>${bases.map(x=>`<button class="secondary" data-oil-source="${escapeHtml(x.id)}">${escapeHtml(x.nombre)} · ${escapeHtml(x.lote||'Sin lote')} · Indicar origen</button>`).join('')}</section>`);
-  app.querySelectorAll('[data-oil-source]').forEach(button=>button.onclick=async()=>{
-    const value=prompt('Porcentaje de Rosin de este lote. 100 para Rosin puro, 0 para BHO puro. El resto corresponde a BHO.');
-    if(value==null||!value.trim())return;
-    const share=Number(value.replace(',','.'));
-    if(!Number.isFinite(share)||share<0||share>100)return alert('Ingresá un porcentaje de 0 a 100.');
-    if(!confirm('Confirmar origen del lote: '+resinLabel(share)+'?'))return;
-    const result=await db.rpc('registrar_origen_aceite_v103',{p_id:button.dataset.oilSource,p_pct:share});
-    if(result.error)return alert(result.error.message);
-    await refreshMedranoModules('catalog','orders','inventory');
-  });
-  bindPriceEditors(drafts);
+  const prices=medranoTokenPriceRows();
+  app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2><p class="muted">Catálogo central · 1 Token = $1.000 · Rosin y Resina BHO comparten el precio por gramo · Los productos nuevos elaborados aparecen automáticamente como “Sin precio”, excepto los aceites, que se calculan según sus gramos de resina.</p></div><button id="medrano-catalog-add" class="primary compact-button" type="button">+ Agregar producto</button></section>
+  <section class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.automatic?`<br><span class="muted">${Number(p.resinGrams).toLocaleString('es-AR',{maximumFractionDigits:3})} g de resina por unidad</span>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="number" min="0" step="0.01" value="${p.tokens}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span>':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
+  bindModuleNav();bindStockTableTools(app);$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};$('medrano-catalog-add').onclick=openMedranoCatalogDialog;
+  app.querySelectorAll('[data-save-token-price]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await saveMedranoTokenPrice(b)}catch(e){alert(e.message||'No se pudo guardar el valor.')}finally{b.disabled=false}});
 }
 function renderMedranoCaja(medranoNav,bindModuleNav){
   $('screen-title').textContent='Caja';
@@ -3268,7 +2810,7 @@ const medranoLaboratoryCategories=[
   {key:'flores',label:'Flores',description:'Materia prima para elaboraciones'},
   {key:'resina',label:'Resina'},
   {key:'aceites',label:'Aceites'},
-  {key:'cremas',label:'Cremas y otros preparados'},
+  {key:'cremas',label:'Cremas'},
   {key:'capsulas',label:'Cápsulas'},
   {key:'insumos',label:'Insumos',description:'Materiales utilizados en el laboratorio'}
 ];
@@ -3287,15 +2829,15 @@ function renderMedranoLaboratoryStock(medranoNav,bindModuleNav,categoryKey=''){
   renderLabInventory(medranoNav,bindModuleNav,category);
 }
 const medranoJobTypes={comanda_paciente:'Comanda para paciente',aceite_base:'Aceite base',aceite_final:'Aceite final',crema:'Crema',capsulas:'Cápsulas',resina:'Extracción de resina',otra_produccion:'Otra producción'};
-const medranoProductionCategory={otra_produccion:'cremas',resina:'resina',aceite_base:'aceites',aceite_final:'aceites',crema:'cremas',capsulas:'capsulas'};
-function labProductionMaterialRow(category,id='',quantity='',requiredProfile='',measuredMass=''){
+const medranoProductionCategory={resina:'resina',aceite_base:'aceites',aceite_final:'aceites',crema:'cremas',capsulas:'capsulas'};
+function labProductionMaterialRow(category,id='',quantity='',requiredProfile=''){
   const type=typeof $==='function'?$('lab-production-type')?.value:'';
-  const options=(state.medranoLabItems||[]).filter(i=>i.categoria===category&&(i.activo||i.id===id)&&(type!=='otra_produccion'||category!=='aceites'||i.es_aceite_base)&&(type==='aceite_final'?category==='aceites'&&i.unidad==='ml'&&i.es_aceite_base&&!String(i.perfil_cannabinoide||'').includes('-')&&(!requiredProfile||i.perfil_cannabinoide===requiredProfile):type!=='aceite_base'||category==='resina'&&i.unidad==='g'||category==='insumos'&&i.unidad==='ml'&&i.tipo_insumo!=='envase'||category==='aceites'&&i.unidad==='ml'&&i.es_aceite_base));
+  const options=(state.medranoLabItems||[]).filter(i=>i.categoria===category&&(i.activo||i.id===id)&&(type==='aceite_final'?category==='aceites'&&i.unidad==='ml'&&i.es_aceite_base&&!String(i.perfil_cannabinoide||'').includes('-')&&(!requiredProfile||i.perfil_cannabinoide===requiredProfile):type!=='aceite_base'||category==='resina'&&i.unidad==='g'||category==='insumos'&&i.unidad==='ml'&&i.tipo_insumo!=='envase'||category==='aceites'&&i.unidad==='ml'&&i.es_aceite_base));
   const label=type==='aceite_final'?`Aceite base ${requiredProfile||'cannabinoide'}`:type==='aceite_base'?({resina:'Resina',insumos:'Aceite puro',aceites:'Aceite preparado'}[category]||medranoLabCategoryName(category)):medranoLabCategoryName(category);
-  const removable=['aceite_base','aceite_final','otra_produccion'].includes(type)||category==='insumos';
-  return `<div class="lab-production-material" data-category="${category}" data-required-profile="${escapeHtml(requiredProfile)}"><label class="field-label">${escapeHtml(label)}<select class="text-input lab-material-id"><option value="">Elegí un producto</option>${options.map(i=>`<option value="${escapeHtml(i.id)}" ${i.id===id?'selected':''}>${escapeHtml(i.nombre)}${category==='aceites'?' · '+escapeHtml(resinLabel(i.rosin_pct)):''}${i.tipo_insumo==='envase'&&i.capacidad_envase?` · ${Number(i.capacidad_envase).toLocaleString('es-AR',{maximumFractionDigits:2})} ${escapeHtml(i.unidad_capacidad)}`:''}${i.perfil_cannabinoide?` · ${escapeHtml(medranoCannabinoidProfile(i))}`:''}${category==='resina'&&i.proporcion_cannabinoides?` · Ratio ${escapeHtml(i.proporcion_cannabinoides)}`:''}${category==='resina'&&i.genetica_id?` · Genética ${escapeHtml(medranoLabGeneticName(i))}`:''}${i.concentracion_denominador?` · 1:${Number(i.concentracion_denominador).toLocaleString('es-AR',{maximumFractionDigits:2})}`:''}${i.lote?` · ${category==='resina'?'Lote ':''}${escapeHtml(i.lote)}`:''} · ${labMaterialLabel(i)}</option>`).join('')}</select></label><label class="field-label">${type==='aceite_final'?'Cantidad calculada':'Cantidad que se va a usar'}<input class="text-input lab-material-quantity" type="number" min="0.01" step="0.001" inputmode="decimal" value="${escapeHtml(quantity)}" ${type==='aceite_final'?'readonly':''}></label>${['crema','capsulas'].includes(type)&&category==='insumos'?`<label class="field-label lab-mass-field" hidden>Peso medido de esta cantidad (g)<input class="text-input lab-material-mass" type="number" step="any" min="0.001" value="${escapeHtml(measuredMass??'')}"></label>`:''}${removable&&type!=='aceite_final'?'<button class="secondary compact-button lab-material-remove" type="button">Quitar</button>':''}</div>`;
+  const removable=['aceite_base','aceite_final'].includes(type)||category==='insumos';
+  return `<div class="lab-production-material" data-category="${category}" data-required-profile="${escapeHtml(requiredProfile)}"><label class="field-label">${escapeHtml(label)}<select class="text-input lab-material-id"><option value="">Elegí un producto</option>${options.map(i=>`<option value="${escapeHtml(i.id)}" ${i.id===id?'selected':''}>${escapeHtml(i.nombre)}${i.tipo_insumo==='envase'&&i.capacidad_envase?` · ${Number(i.capacidad_envase).toLocaleString('es-AR',{maximumFractionDigits:2})} ${escapeHtml(i.unidad_capacidad)}`:''}${i.perfil_cannabinoide?` · ${escapeHtml(medranoCannabinoidProfile(i))}`:''}${category==='resina'&&i.proporcion_cannabinoides?` · Ratio ${escapeHtml(i.proporcion_cannabinoides)}`:''}${category==='resina'&&i.genetica_id?` · Genética ${escapeHtml(medranoLabGeneticName(i))}`:''}${i.concentracion_denominador?` · 1:${Number(i.concentracion_denominador).toLocaleString('es-AR',{maximumFractionDigits:2})}`:''}${i.lote?` · ${category==='resina'?'Lote ':''}${escapeHtml(i.lote)}`:''} (${Number(i.cantidad).toLocaleString('es-AR')} ${escapeHtml(i.unidad)})</option>`).join('')}</select></label><label class="field-label">${type==='aceite_final'?'Cantidad calculada':'Cantidad que se va a usar'}<input class="text-input lab-material-quantity" type="number" min="0.01" step="0.001" inputmode="decimal" value="${escapeHtml(quantity)}" ${type==='aceite_final'?'readonly':''}></label>${removable&&type!=='aceite_final'?'<button class="secondary compact-button lab-material-remove" type="button">Quitar</button>':''}</div>`;
 }
-function labProductionMaterialsValue(){return [...$('lab-production-materials').querySelectorAll('.lab-production-material')].map(row=>({id:row.querySelector('.lab-material-id').value,cantidad:Number(row.querySelector('.lab-material-quantity').value),raw:row.querySelector('.lab-material-quantity').value,masa_pesada_g:Number(row.querySelector('.lab-material-mass')?.value)||null,category:row.dataset.category}))}
+function labProductionMaterialsValue(){return [...$('lab-production-materials').querySelectorAll('.lab-production-material')].map(row=>({id:row.querySelector('.lab-material-id').value,cantidad:Number(row.querySelector('.lab-material-quantity').value),raw:row.querySelector('.lab-material-quantity').value,category:row.dataset.category}))}
 function labOilProfileWeights(item,equivalent){
   const names=String(item.perfil_cannabinoide||'').split('-').filter(Boolean),raw=String(item.proporcion_cannabinoides||'').split(/[-:]/).map(Number);
   if(!names.length||!fullSpectrumProfiles.includes(item.perfil_cannabinoide))return null;
@@ -3334,19 +2876,6 @@ function labCapsuleSizeGrams(item){
   const match=String(item?.nombre||'').match(/(\d+(?:[.,]\d+)?)\s*(?:g|gr|gramos?)\b/i);
   return match?Number(match[1].replace(',','.')):null;
 }
-function labIngredientMass(row){
-  if(row.item.unidad==='g')return row.material.cantidad;
-  if(row.item.unidad==='kg')return row.material.cantidad*1000;
-  const mass=row.material.masa_pesada_g;
-  return Number.isFinite(mass)&&mass>0?mass:NaN;
-}
-function updateLabMassFields(){
-  for(const field of $('lab-production-materials').querySelectorAll('.lab-mass-field')){
-    const row=field.closest('.lab-production-material');
-    const item=state.medranoLabItems.find(stock=>stock.id===row.querySelector('.lab-material-id').value);
-    field.hidden=!item||['g','kg'].includes(item.unidad)||item.tipo_insumo==='envase'||($('lab-production-type').value==='capsulas'&&item.unidad==='unidades'&&/c[aá]psul/i.test(item.nombre));
-  }
-}
 function labCapsuleDraft(){
   const materials=labProductionMaterialsValue(),resolved=materials.map(material=>({material,item:(state.medranoLabItems||[]).find(item=>item.id===material.id)}));
   if(materials.length<2||resolved.some(row=>!row.item||!row.material.cantidad))return null;
@@ -3354,8 +2883,7 @@ function labCapsuleDraft(){
   const capsuleRows=resolved.filter(row=>row.material.category==='insumos'&&/c[aá]psul/i.test(row.item.nombre)&&row.item.unidad==='unidades');
   if(resinRows.length!==1||capsuleRows.length!==1||resolved.some(row=>!['resina','insumos'].includes(row.material.category)))return null;
   const resin=resinRows[0],capsule=capsuleRows[0],size=labCapsuleSizeGrams(capsule.item);
-  const fill=resolved.filter(row=>row!==capsule).reduce((sum,row)=>sum+labIngredientMass(row),0);
-  if(!size||size<=0||!Number.isFinite(fill)||fill+1e-9<size*capsule.material.cantidad)return null;
+  if(!size||size<=0)return null;
   const genetic=resin.item.genetica_id?medranoLabGeneticName(resin.item):'',profile=medranoCannabinoidProfile(resin.item),ratio=medranoCannabinoidRatio(resin.item);
   const details=[`${size.toLocaleString('es-AR',{maximumFractionDigits:3})} g`,resin.item.nombre,genetic&&genetic!=='Sin identificar'?`Genética ${genetic}`:'',profile&&profile!=='Sin definir'?profile:'',ratio&&ratio!=='—'&&ratio!=='Sin cargar'?`Ratio ${ratio}`:'',resin.item.lote?`Lote ${resin.item.lote}`:''].filter(Boolean);
   return{name:`Cápsulas · ${details.join(' · ')}`.slice(0,180),size,resin,capsule,genetic,profile,ratio,planned:capsule.material.cantidad,metadata:{perfil:resin.item.perfil_cannabinoide||null,proporcion:resin.item.proporcion_cannabinoides||null,genetica_id:resin.item.genetica_id||null,genetica:genetic||null,lote:resin.item.lote||null,resina_producto:resin.item.nombre,tamano_gramos:size,capsulas_previstas:capsule.material.cantidad,resina_gramos:resin.material.cantidad}};
@@ -3368,8 +2896,8 @@ function labCreamDraft(){
   const ingredientRows=resolved.filter(row=>row.material.category==='insumos'&&row.item.tipo_insumo!=='envase');
   if(resinRows.length!==1||containerRows.length!==1||!ingredientRows.length||resolved.some(row=>!['resina','insumos'].includes(row.material.category)))return null;
   const resin=resinRows[0],container=containerRows[0],presentation=Number(container.item.capacidad_envase),planned=Number(container.material.cantidad);
-  const resinGrams=Number(resin.material.cantidad),totalGrams=ingredientRows.reduce((sum,row)=>sum+labIngredientMass(row),resinGrams),concentration=totalGrams/resinGrams;
-  if(totalGrams+1e-9<presentation*planned||!presentation||presentation<=0||!Number.isInteger(planned)||planned<=0||!Number.isFinite(concentration)||concentration<=1)return null;
+  const resinGrams=Number(resin.material.cantidad),totalGrams=presentation*planned,concentration=totalGrams/resinGrams;
+  if(!presentation||presentation<=0||!Number.isInteger(planned)||planned<=0||!Number.isFinite(concentration)||concentration<=1)return null;
   const profile=medranoCannabinoidProfile(resin.item),ratio=medranoCannabinoidRatio(resin.item),genetic=resin.item.genetica_id?medranoLabGeneticName(resin.item):'';
   if(!fullSpectrumProfiles.includes(resin.item.perfil_cannabinoide)||medranoCannabinoidRatioRequired(resin.item.perfil_cannabinoide)&&!resin.item.proporcion_cannabinoides)return null;
   const details=[profile,ratio!=='—'&&ratio!=='Sin cargar'?`Ratio ${ratio}`:'',`1:${concentration.toLocaleString('es-AR',{maximumFractionDigits:2})}`,`${presentation.toLocaleString('es-AR',{maximumFractionDigits:2})} g`].filter(Boolean);
@@ -3380,8 +2908,8 @@ function setupLabFinalOilFields(metadata={}){
   const containers=(state.medranoLabItems||[]).filter(i=>i.categoria==='insumos'&&i.activo&&i.tipo_insumo==='envase'&&i.unidad==='unidades'&&i.unidad_capacidad==='ml');
   $('lab-final-oil-pure').parentElement.firstChild.textContent='Aceite puro (se calcularán los ml necesarios)';
   $('lab-final-oil-container').parentElement.firstChild.textContent='Tamaño de gotero';
-  $('lab-final-oil-pure').innerHTML='<option value="">Seleccionar aceite puro</option>'+pure.map(i=>`<option value="${escapeHtml(i.id)}">${escapeHtml(formatMeasurementText(i.nombre))} · ${labMaterialLabel(i)}</option>`).join('');
-  $('lab-final-oil-container').innerHTML='<option value="">Seleccionar gotero</option>'+containers.map(i=>`<option value="${escapeHtml(i.id)}">${escapeHtml(formatMeasurementText(i.nombre))} · capacidad: ${Number(i.capacidad_envase).toLocaleString('es-AR',{maximumFractionDigits:2})} ml · ${labMaterialLabel(i)}</option>`).join('');
+  $('lab-final-oil-pure').innerHTML='<option value="">Seleccionar aceite puro</option>'+pure.map(i=>`<option value="${escapeHtml(i.id)}">${escapeHtml(formatMeasurementText(i.nombre))} · stock disponible: ${Number(i.cantidad).toLocaleString('es-AR')} ml</option>`).join('');
+  $('lab-final-oil-container').innerHTML='<option value="">Seleccionar gotero</option>'+containers.map(i=>`<option value="${escapeHtml(i.id)}">${escapeHtml(formatMeasurementText(i.nombre))} · capacidad: ${Number(i.capacidad_envase).toLocaleString('es-AR',{maximumFractionDigits:2})} ml · stock disponible: ${Number(i.cantidad).toLocaleString('es-AR')} unidades</option>`).join('');
   $('lab-final-oil-profile').value=metadata.perfil||'';
   $('lab-final-oil-ratio').value=metadata.proporcion||'';
   $('lab-final-oil-concentration').value=metadata.concentracion||'';
@@ -3425,7 +2953,7 @@ function labFinalOilDraft(){
   const pureVolume=totalVolume-cannabinoidVolume;
   if(!Number.isFinite(pureVolume)||pureVolume<=0)return null;
   materials.push({id:pure.id,cantidad:pureVolume,category:'insumos'},{id:container.id,cantidad:count,category:'insumos'});
-  const ratioLabel=weights.join(':'),presentation=Number(container.capacidad_envase),base=[...new Map([pure.nombre,...names.map(name=>byProfile.get(name).item.base_aceite)].filter(Boolean).map(n=>[n.trim().toLowerCase(),n.trim()])).values()].join(' + ');
+  const ratioLabel=weights.join(':'),presentation=Number(container.capacidad_envase),base=pure.nombre;
   return{name:`Aceite · ${base} · ${profile} · Ratio ${ratioLabel} · 1:${concentration.toLocaleString('es-AR',{maximumFractionDigits:2})} · ${presentation.toLocaleString('es-AR',{maximumFractionDigits:2})} ml`.slice(0,180),profile,ratio:ratioLabel,concentration,count,presentation,pure,container,pureVolume,totalVolume,parts,materials,metadata:{perfil:profile,proporcion:ratioLabel,concentracion:concentration,base,unidades_previstas:count,presentacion_ml:presentation,aceite_puro_id:pure.id,envase_id:container.id}};
 }
 function refreshLabFinalOilDraft(){
@@ -3443,22 +2971,7 @@ function labRecipeSummaryMarkup({title,product='',metrics=[],materials=[],result
 }
 function labRecipePendingMarkup(message){return `<div class="lab-recipe-pending"><strong>Completá la receta</strong><span>${escapeHtml(message)}</span></div>`}
 function labProductionOutputOptions(selected='',selectedName=''){
-  updateLabMassFields();
   const type=$('lab-production-type').value,category=medranoProductionCategory[type];
-  const other=type==='otra_produccion';
-  $('other-fields').hidden=!other;
-  $('lab-production-output-field').hidden=other;
-  $('lab-production-name').maxLength=other?100:180;
-  if(other){
-    $('lab-production-resin-meta').hidden=true;
-    $('lab-production-oil-summary').hidden=true;
-    $('lab-production-name-field').hidden=false;
-    $('lab-production-unit-field').hidden=false;
-    $('lab-production-unit').disabled=false;
-    $('lab-production-output').innerHTML='';
-    $('other-families').innerHTML=[...new Set(state.medranoProductCatalog.filter(p=>p.categoria==='cremas'&&p.familia_v106&&p.familia_v106!=='Cremas').map(p=>p.familia_v106))].map(f=>`<option value="${escapeHtml(f)}"></option>`).join('');
-    return;
-  }
   $('lab-production-output-field').firstChild.textContent=type==='aceite_final'?'Resultado automático':'Producto obtenido';
   $('lab-production-resin-meta').hidden=type!=='resina';
   $('lab-production-oil-summary').hidden=!['aceite_base','aceite_final','crema','capsulas'].includes(type);
@@ -3508,7 +3021,7 @@ function labProductionOutputOptions(selected='',selectedName=''){
     $('lab-production-unit-field').hidden=true;
     $('lab-production-unit').value='unidades';
     $('lab-production-unit').disabled=true;
-    $('lab-production-oil-summary').innerHTML=draft?labRecipeSummaryMarkup({title:'Producción de cremas',product:draft.name,metrics:[{label:'Presentación',value:`${labRecipeAmount(draft.presentation,2)} g`},{label:'Perfil',value:draft.profile},{label:'Ratio',value:draft.ratio&&draft.ratio!=='Sin cargar'?draft.ratio:'—'},{label:'Concentración',value:`1:${labRecipeAmount(draft.concentration,2)}`},{label:'Peso de la mezcla',value:`${labRecipeAmount(draft.totalGrams,2)} g`}],materials:[`${labRecipeAmount(draft.resinGrams)} g de ${draft.resin.item.nombre}`,...draft.ingredients.map(row=>`${labRecipeAmount(row.material.cantidad)} ${row.item.unidad} de ${row.item.nombre}`),`${labRecipeAmount(draft.container.material.cantidad,0)} frasco${draft.container.material.cantidad===1?'':'s'} de ${labRecipeAmount(draft.presentation,2)} g`],result:`${labRecipeAmount(draft.planned,0)} crema${draft.planned===1?'':'s'} de ${labRecipeAmount(draft.presentation,2)} g`,note:'Al finalizar se cargará la cantidad que salió realmente.'}):labRecipePendingMarkup('La crema necesita una resina trazable, al menos un ingrediente de base y un frasco con capacidad en gramos.');
+    $('lab-production-oil-summary').innerHTML=draft?labRecipeSummaryMarkup({title:'Producción de cremas',product:draft.name,metrics:[{label:'Presentación',value:`${labRecipeAmount(draft.presentation,2)} g`},{label:'Perfil',value:draft.profile},{label:'Ratio',value:draft.ratio&&draft.ratio!=='Sin cargar'?draft.ratio:'—'},{label:'Concentración',value:`1:${labRecipeAmount(draft.concentration,2)}`},{label:'Peso final',value:`${labRecipeAmount(draft.totalGrams,2)} g`}],materials:[`${labRecipeAmount(draft.resinGrams)} g de ${draft.resin.item.nombre}`,...draft.ingredients.map(row=>`${labRecipeAmount(row.material.cantidad)} ${row.item.unidad} de ${row.item.nombre}`),`${labRecipeAmount(draft.container.material.cantidad,0)} frasco${draft.container.material.cantidad===1?'':'s'} de ${labRecipeAmount(draft.presentation,2)} g`],result:`${labRecipeAmount(draft.planned,0)} crema${draft.planned===1?'':'s'} de ${labRecipeAmount(draft.presentation,2)} g`,note:'Al finalizar se cargará la cantidad que salió realmente.'}):labRecipePendingMarkup('La crema necesita una resina trazable, al menos un ingrediente de base y un frasco con capacidad en gramos.');
     $('lab-production-output').onchange=null;
     return;
   }
@@ -3532,8 +3045,8 @@ function labProductionMaterialDefaults(job=null){
     return;
   }
   const rows=type==='aceite_final'?jobRows.filter(x=>x.categoria==='aceites'):jobRows;
-  const required=type==='otra_produccion'?['insumos']:type==='resina'?['flores']:type==='crema'?['resina','insumos','insumos']:['resina','insumos'];
-  $('lab-production-materials').innerHTML=rows.length?rows.map(x=>labProductionMaterialRow(x.categoria,x.stock_id,x.cantidad,'',x.masa_pesada_g)).join(''):required.map(x=>labProductionMaterialRow(x)).join('');
+  const required=type==='resina'?['flores']:type==='crema'?['resina','insumos','insumos']:['resina','insumos'];
+  $('lab-production-materials').innerHTML=rows.length?rows.map(x=>labProductionMaterialRow(x.categoria,x.stock_id,x.cantidad)).join(''):required.map(x=>labProductionMaterialRow(x)).join('');
   $('lab-production-add-material').hidden=['resina','aceite_base'].includes(type);
   $('lab-production-add-material').textContent='+ Agregar insumo';
   $('lab-production-oil-additions').hidden=type!=='aceite_base';
@@ -3568,26 +3081,12 @@ function openLabProduction(job=null,orderItem=null){
   $('lab-production-expected').value=metadata.resultado_esperado??'';
   $('lab-production-detail').value=orderItem?`Aceite a pedido · Comanda ${orderItem.comanda_id}`:job?.detalle||'';
   labProductionOutputOptions(job?.resultado_stock_id||'',job?.producto||'');
-  $('other-family').value=metadata.familia||'';
-  $('other-expected').value=metadata.resultado_esperado||'';
-  if(job?.tipo==='otra_produccion')$('lab-production-name').value=metadata.nombre||'';
-  [...$('lab-production-type').options].find(o=>o.value==='otra_produccion').disabled=Boolean(job&&job.tipo!=='otra_produccion');
-  if(orderItem||job?.tipo==='otra_produccion')$('lab-production-type').disabled=true;
+  if(orderItem)$('lab-production-type').disabled=true;
   else $('lab-production-type').disabled=false;
   $('lab-production-dialog').showModal();
 }
 async function saveLabProduction(){
   const type=$('lab-production-type').value,output=$('lab-production-output').value;
-  if(type==='otra_produccion'){
-    const rows=labProductionMaterialsValue(),unit=$('lab-production-unit').value,qty=Number($('other-expected').value);
-    const family=$('other-family').value.trim(),name=$('lab-production-name').value.trim();
-    if(!family||!name||!Number.isFinite(qty)||qty<=0||unit==='unidades'&&!Number.isInteger(qty))throw new Error('Revisá categoría, nombre y cantidad prevista.');
-    if(!rows.length||rows.length>40||rows.some(r=>!r.id||!Number.isFinite(r.cantidad)||r.cantidad<=0)||new Set(rows.map(r=>r.id)).size!==rows.length)throw new Error('Revisá los insumos y las cantidades. Cargá cada lote una sola vez.');
-    validateLabMaterials(rows);
-    const q=await db.rpc('guardar_otro_v106',{p_id:state.editMedranoLabJob?.id||null,p_familia:family,p_nombre:name,p_unidad:unit,p_previsto:qty,p_insumos:rows.map(({id,cantidad})=>({id,cantidad})),p_detalle:$('lab-production-detail').value.trim()});
-    if(q.error)throw q.error;
-    closeDialog('lab-production-dialog');state.editMedranoLabJob=null;await refreshMedranoModules('laboratory','orders');return;
-  }
   const draft=type==='aceite_base'?labOilBaseDraft():null;
   const finalOilDraft=type==='aceite_final'?labFinalOilDraft():null;
   const creamDraft=type==='crema'?labCreamDraft():null;
@@ -3602,11 +3101,14 @@ async function saveLabProduction(){
   if(type==='resina'&&!fullSpectrumProfiles.includes(metadata.perfil))throw new Error('Seleccioná el perfil de cannabinoides de la resina.');
   if(type==='resina'&&medranoCannabinoidRatioRequired(metadata.perfil)&&!metadata.proporcion)throw new Error('Indicá la proporción de cannabinoides de la resina, por ejemplo 1-1 o 1-2.');
   if(type==='resina'&&(!Number.isFinite(expected)||expected<=0))throw new Error('Indicá el resultado esperado de la extracción en gramos.');
-  if(type==='resina'&&(materials.length!==1||materials[0].category!=='flores')||type==='aceite_base'&&!draft||type==='aceite_final'&&!finalOilDraft||type==='crema'&&!creamDraft||type==='capsulas'&&!capsuleDraft||!['resina','aceite_base','aceite_final','crema','capsulas'].includes(type)&&!materials.some(m=>m.category==='resina'))throw new Error(type==='capsulas'?'Revisá la resina, las cápsulas y el peso total de relleno para las unidades previstas.':type==='crema'?'Revisá la resina, los gramos de ingredientes y la capacidad de los frascos previstos.':type==='aceite_final'?'Completá la receta y elegí un aceite base simple por cannabinoide, el aceite puro y el gotero.':'Elegí las materias primas necesarias para este trabajo.');
-  validateLabMaterials(materials);
-  const payload=materials.map(({id,cantidad,masa_pesada_g})=>({id,cantidad,masa_pesada_g}));
-  const q=type==='aceite_final'?await db.rpc(state.pendingLabOrderItem?'preparar_aceite_pedido_v89':'guardar_produccion_aceite_final',{...(state.pendingLabOrderItem?{p_item:state.pendingLabOrderItem.id}:{p_id:state.editMedranoLabJob?.id||null}),p_aceites:materials.filter(x=>x.category==='aceites').map(x=>x.id),p_aceite_puro_id:finalOilDraft.pure.id,p_envase_id:finalOilDraft.container.id,p_perfil:finalOilDraft.profile,p_proporcion:finalOilDraft.ratio,p_concentracion:finalOilDraft.concentration,p_unidades:finalOilDraft.count,p_detalle:$('lab-production-detail').value.trim()}):type==='crema'?await db.rpc('guardar_produccion_crema',{p_id:state.editMedranoLabJob?.id||null,p_insumos:payload,p_detalle:$('lab-production-detail').value.trim()}):await db.rpc('guardar_produccion_laboratorio',{p_id:state.editMedranoLabJob?.id||null,p_tipo:type,p_insumos:payload,p_producto:name,p_producto_id:['resina','aceite_base','capsulas'].includes(type)?null:output||null,p_unidad:unit,p_detalle:$('lab-production-detail').value.trim(),p_metadata:metadata});
+  if(type==='resina'&&(materials.length!==1||materials[0].category!=='flores')||type==='aceite_base'&&!draft||type==='aceite_final'&&!finalOilDraft||type==='crema'&&!creamDraft||type==='capsulas'&&!capsuleDraft||!['resina','aceite_base','aceite_final','crema','capsulas'].includes(type)&&!materials.some(m=>m.category==='resina'))throw new Error(type==='capsulas'?'Elegí una resina y un insumo de cápsulas cuyo nombre indique el tamaño, por ejemplo “Cápsulas de 1 g”.':type==='crema'?'Elegí una resina trazable, la base y un frasco con capacidad en gramos.':type==='aceite_final'?'Completá la receta y elegí un aceite base simple por cannabinoide, el aceite puro y el gotero.':'Elegí las materias primas necesarias para este trabajo.');
+  const payload=materials.map(({id,cantidad})=>({id,cantidad}));
+  const q=type==='aceite_final'?await db.rpc('guardar_produccion_aceite_final',{p_id:state.editMedranoLabJob?.id||null,p_aceites:materials.filter(x=>x.category==='aceites').map(x=>x.id),p_aceite_puro_id:finalOilDraft.pure.id,p_envase_id:finalOilDraft.container.id,p_perfil:finalOilDraft.profile,p_proporcion:finalOilDraft.ratio,p_concentracion:finalOilDraft.concentration,p_unidades:finalOilDraft.count,p_detalle:$('lab-production-detail').value.trim()}):type==='crema'?await db.rpc('guardar_produccion_crema',{p_id:state.editMedranoLabJob?.id||null,p_insumos:payload,p_detalle:$('lab-production-detail').value.trim()}):await db.rpc('guardar_produccion_laboratorio',{p_id:state.editMedranoLabJob?.id||null,p_tipo:type,p_insumos:payload,p_producto:name,p_producto_id:['resina','aceite_base','capsulas'].includes(type)?null:output||null,p_unidad:unit,p_detalle:$('lab-production-detail').value.trim(),p_metadata:metadata});
   if(q.error)throw q.error;
+  if(state.pendingLabOrderItem){
+    const link=await db.rpc('vincular_produccion_aceite_comanda',{p_item:state.pendingLabOrderItem.id,p_trabajo:q.data});
+    if(link.error)throw link.error;
+  }
   closeDialog('lab-production-dialog');state.editMedranoLabJob=null;state.pendingLabOrderItem=null;await refreshMedranoModules('laboratory','orders');
 }
 function labProductionExpected(job,materials=[]){
@@ -3634,42 +3136,14 @@ function openLabProductionFinish(job){
   $('lab-production-finish-summary').textContent=`${job.producto} · Resultado esperado: ${labProductionResultText(job,expected)}. Ingresá el resultado obtenido realmente.`;
   $('lab-production-return-label').firstChild.textContent=job.tipo==='capsulas'?'Cápsulas obtenidas':job.tipo==='crema'?'Frascos obtenidos':job.tipo==='aceite_final'?'Goteros obtenidos':'Rendimiento real';
   $('lab-production-return').value='';configureWholeUnitInput($('lab-production-return'),job.resultado_unidad,false);
-  $('lab-base-concentration').value='';$('lab-base-loss-note').value='';
-  const loss=$('lab-base-loss'),field=$('lab-production-return');
-  field.oninput=()=>{loss.hidden=!(job.tipo==='aceite_base'&&Number(field.value)>0&&Number(field.value)<Number(job.resultado_metadata?.volumen_teorico))};
-  const named=['crema','capsulas','aceite_final','otra_produccion'].includes(job.tipo);
-  $('formula-finish').hidden=!named;
-  const alias=$('formula-alias'),match=$('formula-match');
-  alias.value='';alias.disabled=false;
-  if(named){
-    match.textContent='Buscando la fórmula en el catálogo…';
-    db.rpc('consultar_formula_v106',{p_id:job.id}).then(({data,error})=>{
-      if(state.finishMedranoLabJob!==job)return;
-      match.textContent=error?'La fórmula se verificará al guardar.':data?'Ya existe «'+data+'». Se conservará la ficha y se agregará otro lote.':'Nueva fórmula. Si el nombre automático ya existe se agregará un código para diferenciarla.';
-      if(data){alias.value=data;alias.disabled=true}
-    });
-  }
-  field.oninput();$('lab-production-finish-dialog').showModal();
+  $('lab-production-finish-dialog').showModal();
 }
 async function finishLabProduction(){
   const job=state.finishMedranoLabJob,raw=$('lab-production-return').value,value=Number(raw);
   if(!job||!raw||!Number.isFinite(value)||value<=0||job.resultado_unidad==='unidades'&&!Number.isInteger(value))throw new Error('Ingresá el rendimiento real.');
-  const m=job.resultado_metadata||{},materials=state.medranoLabMaterials.filter(row=>row.trabajo_id===job.id);
-  if(job.tipo==='resina'&&materials.length&&value>materials.reduce((sum,row)=>sum+Number(row.cantidad),0))throw new Error('El rendimiento supera los gramos de flor usados.');
-  const units=Number(m.unidades_previstas??m.capsulas_previstas);
-  if(job.resultado_unidad==='unidades'&&units>0&&value>units)throw new Error('El resultado supera la cantidad de envases prevista.');
-  const loss=job.tipo==='aceite_base'&&value<Number(m.volumen_teorico);
-  const args={p_id:job.id,p_retorno:value};
-  if(loss){
-    args.p_concentracion=Number($('lab-base-concentration').value);
-    args.p_motivo=$('lab-base-loss-note').value.trim();
-    if(args.p_concentracion<=1||args.p_motivo.length<3)throw new Error('Ingresá la concentración verificada y la explicación de la merma.');
-  }
-  const named=['crema','capsulas','aceite_final','otra_produccion'].includes(job.tipo);
-  const q=named?await db.rpc('cerrar_formula_v106',{...args,p_nombre:$('formula-alias').disabled?null:$('formula-alias').value.trim()||null}):loss?await db.rpc('finalizar_base_con_merma_v89',args):await db.rpc('finalizar_produccion_laboratorio',args);
+  const q=await db.rpc('finalizar_produccion_laboratorio',{p_id:job.id,p_retorno:value});
   if(q.error)throw q.error;
   closeDialog('lab-production-finish-dialog');state.finishMedranoLabJob=null;await refreshMedranoModules('laboratory','inventory','catalog','orders');
-  if(named&&q.data&&!(Number(q.data.precio)>0))alert('Lote '+q.data.lote+' registrado. «'+q.data.nombre+'» quedó sin precio. Administración debe revisar la Lista de precios antes de usarlo en una comanda.');
 }
 function medranoJobDay(value){return value?new Date(value).toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'}):''}
 function openMedranoLabJobDialog(type='aceite_base',job=null){
@@ -3704,14 +3178,16 @@ function medranoLabProductionStockIssue(job){
   if(!job?.produccion_controlada)return null;
   const materials=(state.medranoLabMaterials||[]).filter(material=>String(material.trabajo_id)===String(job.id));
   if(!materials.length)return'No se puede iniciar porque el trabajo no tiene materias primas registradas.';
+  const reservedJobs=new Set((state.medranoLabJobs||[]).filter(other=>other.produccion_controlada&&other.estado==='en_proceso'&&String(other.id)!==String(job.id)).map(other=>String(other.id)));
   for(const material of materials){
     const stock=(state.medranoLabItems||[]).find(item=>String(item.id)===String(material.stock_id));
     if(!stock||stock.activo===false||stock.categoria!==material.categoria||stock.unidad!==material.unidad)return`No se puede iniciar porque cambió o ya no está disponible la materia prima “${material.nombre}”.`;
-    const {reserved,available}=labMaterialBalance(stock,job.id),requested=Number(material.cantidad||0),unit=material.unidad||stock.unidad||'';
+    const reserved=(state.medranoLabMaterials||[]).filter(other=>String(other.stock_id)===String(material.stock_id)&&reservedJobs.has(String(other.trabajo_id))).reduce((sum,other)=>sum+Number(other.cantidad||0),0);
+    const available=Number(stock.cantidad||0)-reserved,requested=Number(material.cantidad||0),unit=material.unidad||stock.unidad||'';
     if(!Number.isFinite(available)||!Number.isFinite(requested)||available<requested){
       const shownAvailable=Math.max(0,Number.isFinite(available)?available:0).toLocaleString('es-AR',{maximumFractionDigits:2});
       const shownRequested=(Number.isFinite(requested)?requested:0).toLocaleString('es-AR',{maximumFractionDigits:2});
-      const reservedText=reserved>0?` (${reserved.toLocaleString('es-AR',{maximumFractionDigits:2})} ${unit} reservados por otras comandas o trabajos)`:'';
+      const reservedText=reserved>0?` (${reserved.toLocaleString('es-AR',{maximumFractionDigits:2})} ${unit} reservados por otros trabajos en proceso)`:'';
       return`No se puede iniciar: stock insuficiente de “${material.nombre}”. Disponible: ${shownAvailable} ${unit}${reservedText}. Solicitado: ${shownRequested} ${unit}.`;
     }
   }
@@ -3984,7 +3460,6 @@ function renderMedranoToday(medranoNav,bindModuleNav){
   if((!state.medranoIntegrity.loaded&&!state.medranoIntegrity.loading)||(!state.medranoStockControl.loaded&&!state.medranoStockControl.loading))queueMicrotask(()=>loadMedranoTodayControls());
 }
 function renderMedrano(){
-  if(state.medranoView==='help')return renderHelp();
   $('today-label').textContent=nice(today());
   let mv=state.medranoView||'today';
   const isAdmin=currentRole()==='administrador';
@@ -4124,14 +3599,6 @@ async function openSupplyApplication(t,preselected=[]){
   let context,recipes;
   try{context=supplyRecipeContext(t);recipes=window.rainbowsAmendmentRecipes?.();if(!recipes)throw new Error('No se pudo cargar la tabla de enmiendas. Recargá la app.')}catch(error){alert(error.message);return}
   const section=recipes[context.section],dlg=document.createElement('dialog');
-  // Reconstruir la tabla previa solo en la copia local de una tarea histórica.
-  if(context.section==='Veges'&&t.date<'2026-12-14')section.headers[2]='Cada 10 días';
-  if(context.section.startsWith('Flora') && t.date<'2026-12-14'){
-    for(const row of section.rows){
-      if(!['Compost','Turba','Harina de pescado','Bokashi'].includes(row[0]))continue;
-      row.splice(4,6,row[5],'-','-',row[4],'-','-');
-    }
-  }
   dlg.id='supply-application-dialog';dlg.className='dialog supply-application-dialog';
   dlg.innerHTML=`<form><h3>${context.knf?'Aplicar KNF':'Aplicar enmienda'}</h3><p class="muted">${escapeHtml(context.room)} · ${escapeHtml(t.task)} · ${escapeHtml(nice(parse(t.date)))}</p><p class="muted">${context.section==='Veges'?'Las cantidades de la tabla son el total de Veges. Registrá en esta tarea lo usado entre ambas salas.':'Cantidades totales de la tabla para esta sala.'} Podés ajustar las cantidades o poner cero si no se usó un producto.</p><label class="field-label">Receta / etapa<select class="text-input" name="stage">${section.headers.slice(1).map((label,index)=>`<option value="${index+1}" ${context.column===index+1?'selected':''}>${escapeHtml(label)}</option>`).join('')}</select></label>${context.knf?'<label class="field-label">Litros de agua preparados<input class="text-input" name="liters" type="text" inputmode="decimal" placeholder="Ej.: 100" autocomplete="off" required></label>':''}<div data-materials><p>Cargando stock…</p></div><h4>¿Quiénes la realizaron?</h4><div class="worker-options">${state.empleados.map(e=>`<label><input type="checkbox" name="worker" value="${escapeHtml(e.id)}" ${preselected.includes(e.id)?'checked':''}> ${escapeHtml(e.nombre)}</label>`).join('')||'<p>No hay empleados activos. Agregalos desde Config.</p>'}</div><label class="field-label">Observaciones / cambios a la receta<textarea class="text-input" name="notes" maxlength="1000" placeholder="Indicá cualquier cambio o producto que no se aplicó"></textarea></label><p data-feedback role="status" aria-live="polite"></p><menu><button type="button" class="secondary" data-cancel>Cancelar</button><button type="submit" class="primary" disabled>Confirmar aplicación</button></menu></form>`;
   document.body.append(dlg);dlg.onclose=()=>{dlg.remove();render()};dlg.showModal();
@@ -4190,7 +3657,7 @@ async function openSupplyHistory(){
   try{
     const q=await db.from('palestina_aplicaciones').select('*,palestina_aplicacion_insumos(*)').order('created_at',{ascending:false}).limit(100);if(q.error)throw q.error;
     if(!dlg.isConnected)return;
-    dlg.querySelector('[data-history]').innerHTML='<p class="muted">Últimas 100 aplicaciones. Las anuladas conservan su detalle.</p>'+(q.data.map(a=>`<article class="supply-material"><strong>${escapeHtml(a.sala_nombre)} · ${escapeHtml(a.tarea_nombre)} · ${escapeHtml(a.fecha)}</strong><span>${a.anulada_at?'Anulada · stock devuelto':'Aplicada'} · ${escapeHtml(fechaComprobante(a.created_at))}</span><span>${escapeHtml(a.receta)}${a.litros!==null?` · ${Number(a.litros)} L de agua`:''}</span><span>Registrado por: ${escapeHtml(a.actor_nombre)} · Realizaron: ${escapeHtml(a.empleados_nombres.join(', '))}</span>${a.palestina_aplicacion_insumos.map(i=>`<span>${Number(i.cantidad).toLocaleString('es-AR')} ${escapeHtml(i.unidad)} · ${escapeHtml(i.nombre)}</span>`).join('')||'<span>Sin consumo registrado</span>'}${a.observaciones?`<p>${escapeHtml(a.observaciones)}</p>`:''}${a.anulada_at?`<small>Anulada: ${escapeHtml(fechaComprobante(a.anulada_at))} · ${escapeHtml(a.anulada_nombre||'Usuario')}</small>`:''}</article>`).join('')||'Todavía no hay aplicaciones registradas.');
+    dlg.querySelector('[data-history]').innerHTML='<p class="muted">Últimas 100 aplicaciones. Las anuladas conservan su detalle.</p>'+(q.data.map(a=>`<article class="supply-material"><strong>${escapeHtml(a.sala_nombre)} · ${escapeHtml(a.tarea_nombre)} · ${escapeHtml(a.fecha)}</strong><span>${a.anulada_at?'Anulada · stock devuelto':'Aplicada'} · ${escapeHtml(new Date(a.created_at).toLocaleString('es-AR'))}</span><span>${escapeHtml(a.receta)}${a.litros!==null?` · ${Number(a.litros)} L de agua`:''}</span><span>Registrado por: ${escapeHtml(a.actor_nombre)} · Realizaron: ${escapeHtml(a.empleados_nombres.join(', '))}</span>${a.palestina_aplicacion_insumos.map(i=>`<span>${Number(i.cantidad).toLocaleString('es-AR')} ${escapeHtml(i.unidad)} · ${escapeHtml(i.nombre)}</span>`).join('')||'<span>Sin consumo registrado</span>'}${a.observaciones?`<p>${escapeHtml(a.observaciones)}</p>`:''}${a.anulada_at?`<small>Anulada: ${escapeHtml(new Date(a.anulada_at).toLocaleString('es-AR'))} · ${escapeHtml(a.anulada_nombre||'Usuario')}</small>`:''}</article>`).join('')||'Todavía no hay aplicaciones registradas.');
   }catch(error){if(dlg.isConnected)dlg.querySelector('[data-history]').textContent=error.message}
 }
 
@@ -4263,13 +3730,12 @@ async function renderMadresCroquis(){
 function localEditor(title,fields,save){
  const dlg=document.createElement('dialog');dlg.className='dialog';dlg.innerHTML='<form><h3>'+escapeHtml(title)+'</h3>'+fields+'<menu><button type="button" class="secondary">Cancelar</button><button class="primary">Guardar</button></menu></form>';document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.querySelector('button').onclick=()=>dlg.close();dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const btn=dlg.querySelector('.primary');if(btn.disabled)return;btn.disabled=true;try{await save(new FormData(e.target));dlg.close()}catch(err){alert(err.message)}finally{btn.disabled=false}};dlg.showModal();
 }
-function nurseryTrayCount(sala){return sala==='Esquejes'?26:sala==='Vege 1'?12:11}
 async function renderSemillero(sala){
- const clone=sala==='Esquejes',unit=clone?'Almácigo':'Bandeja',trayCount=nurseryTrayCount(sala);
+ const clone=sala==='Esquejes',unit=clone?'Almácigo':'Bandeja';
  app.innerHTML='<button class="secondary">← Croquis</button><section class="panel">Cargando…</section>';app.firstChild.onclick=()=>{state.room=null;render()};const host=app.lastChild;
  const {data:rows,error}=await db.from('palestina_semillero').select('*').eq('sala',sala);if(!host.isConnected)return;if(error){host.textContent=error.message;return}
  const occupied=rows.reduce((n,r)=>n+Number(r.cantidad),0);
- host.innerHTML='<h2>'+escapeHtml(sala)+'</h2><div class="croquis-metrics"><div><span>'+(clone?'Esquejes':'Plantas')+'</span><strong>'+occupied+'</strong></div><div><span>Capacidad</span><strong>'+(trayCount*(clone?36:9))+'</strong></div><div><span>'+unit+'s</span><strong>'+trayCount+'</strong></div></div><div class="beds-grid nursery-grid" style="--bed-columns:4">'+Array.from({length:trayCount},(_,i)=>{
+ host.innerHTML='<h2>'+escapeHtml(sala)+'</h2><div class="croquis-metrics"><div><span>'+(clone?'Esquejes':'Plantas')+'</span><strong>'+occupied+'</strong></div><div><span>Capacidad</span><strong>'+(clone?936:99)+'</strong></div><div><span>'+unit+'s</span><strong>'+(clone?26:11)+'</strong></div></div><div class="beds-grid nursery-grid" style="--bed-columns:4">'+Array.from({length:clone?26:11},(_,i)=>{
   const tray=i+1, count=rows.filter(r=>r.bandeja===tray).reduce((n,r)=>n+Number(r.cantidad),0);
   return '<article class="bed-card"><div class="bed-card-head"><strong>'+unit+' '+String(tray).padStart(2,'0')+'</strong>'+(!clone?'<span>'+count+'/9</span>':'')+'</div><div class="'+(clone?'clone-tray-body':'plant-grid')+'">'+Array.from({length:clone?1:9},(_,j)=>{
    const r=rows.find(x=>x.bandeja===tray&&x.posicion===j+1),g=state.geneticas.find(x=>x.id===r?.genetica_id);
@@ -4279,7 +3745,7 @@ async function renderSemillero(sala){
  }).join('')+'</div>'+resumenGeneticas(rows)+croquisSalaControlsMarkup(sala);
  bindCroquisSalaControls();
  host.querySelectorAll('[data-tray]').forEach(btn=>btn.onclick=()=>{const bandeja=+btn.dataset.tray,posicion=+btn.dataset.pos,r=rows.find(x=>x.bandeja===bandeja&&x.posicion===posicion);
- localEditor(unit+' '+bandeja+(clone?'':' · Maceta '+posicion),'<label>Genética<select class="text-input" name="g"><option value="">Vacío</option>'+state.geneticas.filter(g=>g.activa!==false||g.id===r?.genetica_id).map(g=>'<option value="'+escapeHtml(g.id)+'" '+(g.id===r?.genetica_id?'selected':'')+'>'+escapeHtml(g.nombre)+'</option>').join('')+'</select></label>'+(!clone?'<label class="pc-check"><input type="checkbox" name="fill"> Completar las macetas vacías de esta bandeja con la misma genética</label><p class="muted">Las otras macetas ya ocupadas conservan su genética.</p>':'')+(clone?'<label>Esquejes<input class="text-input" type="number" min="1" max="36" name="n" required value="'+(r?.cantidad||36)+'"></label><label class="field-label">Fecha de inicio<input class="text-input" type="date" name="fecha_inicio" max="'+ymd(today())+'" value="'+escapeHtml(r?.fecha_inicio||'')+'"></label>':''),async f=>{const key={sala,bandeja,posicion},genetica_id=f.get('g'),fill=!clone&&!!f.get('fill');if(fill&&!genetica_id)throw new Error('Elegí una genética para completar la bandeja.');const q=fill?await db.rpc('completar_bandeja_croquis',{p_sala:sala,p_bandeja:bandeja,p_posicion:posicion,p_genetica_id:genetica_id}):await (genetica_id?db.from('palestina_semillero').upsert({...key,genetica_id,cantidad:clone?Number(f.get('n')):1,...(clone?{fecha_inicio:f.get('fecha_inicio')||null}:{})}):db.from('palestina_semillero').delete().match(key));if(q.error)throw q.error;if(host.isConnected)renderSemillero(sala)})});
+ localEditor(unit+' '+bandeja+(clone?'':' · Maceta '+posicion),'<label>Genética<select class="text-input" name="g"><option value="">Vacío</option>'+state.geneticas.filter(g=>g.activa!==false||g.id===r?.genetica_id).map(g=>'<option value="'+escapeHtml(g.id)+'" '+(g.id===r?.genetica_id?'selected':'')+'>'+escapeHtml(g.nombre)+'</option>').join('')+'</select></label>'+(clone?'<label>Esquejes<input class="text-input" type="number" min="1" max="36" name="n" required value="'+(r?.cantidad||36)+'"></label><label class="field-label">Fecha de inicio<input class="text-input" type="date" name="fecha_inicio" max="'+ymd(today())+'" value="'+escapeHtml(r?.fecha_inicio||'')+'"></label>':''),async f=>{const key={sala,bandeja,posicion},genetica_id=f.get('g');const q=await (genetica_id?db.from('palestina_semillero').upsert({...key,genetica_id,cantidad:clone?Number(f.get('n')):1,...(clone?{fecha_inicio:f.get('fecha_inicio')||null}:{})}):db.from('palestina_semillero').delete().match(key));if(q.error)throw q.error;if(host.isConnected)renderSemillero(sala)})});
 }
 async function renderInsumos(){
  $('screen-title').textContent='Insumos';app.innerHTML='<button class="secondary">← Info cultivo</button><section class="panel">Cargando…</section>';app.firstChild.onclick=openCultivoInfo;const host=app.lastChild, cats=['Cultivo','Personal','Oficina','Limpieza'];
@@ -4462,9 +3928,7 @@ function bindMedranoDialogActions(){
   $('medrano-credit-cancel').onclick=()=>closeDialog('medrano-credit-dialog');
   $('medrano-credit-tokens').oninput=updateMedranoCreditTotal;
   $('medrano-credit-save').onclick=async()=>{const b=$('medrano-credit-save');b.disabled=true;try{await saveMedranoCredit()}catch(e){console.error(e);alert(e.message||'No se pudieron acreditar los Tokens.')}finally{b.disabled=false}};
-  $('other-resin').onclick=()=>addLabProductionMaterial('resina');
-  $('other-base').onclick=()=>addLabProductionMaterial('aceites');
-  $('lab-production-type').onchange=()=>{const type=$('lab-production-type').value;$('lab-production-final-oil-fields').hidden=type!=='aceite_final';if(type==='aceite_final')setupLabFinalOilFields();labProductionMaterialDefaults();$('lab-production-unit').value=({resina:'g',aceite_base:'ml',aceite_final:'unidades',crema:'unidades',capsulas:'unidades',otra_produccion:'unidades'}[type]);$('lab-production-name').value='';$('lab-production-resin-profile').value='';$('lab-production-resin-ratio').value='';labProductionOutputOptions()};
+  $('lab-production-type').onchange=()=>{const type=$('lab-production-type').value;$('lab-production-final-oil-fields').hidden=type!=='aceite_final';if(type==='aceite_final')setupLabFinalOilFields();labProductionMaterialDefaults();$('lab-production-unit').value=({resina:'g',aceite_base:'ml',aceite_final:'unidades',crema:'unidades',capsulas:'unidades'}[type]);$('lab-production-name').value='';$('lab-production-resin-profile').value='';$('lab-production-resin-ratio').value='';labProductionOutputOptions()};
   $('lab-production-add-material').onclick=()=>addLabProductionMaterial($('lab-production-type').value==='aceite_final'?'aceites':'insumos');
   $('lab-production-add-resin').onclick=()=>addLabProductionMaterial('resina');
   $('lab-production-add-prepared-oil').onclick=()=>addLabProductionMaterial('aceites');
@@ -4472,28 +3936,12 @@ function bindMedranoDialogActions(){
   $('lab-final-oil-profile').onchange=()=>syncLabFinalOilSourceRows();
   for(const id of ['lab-final-oil-ratio','lab-final-oil-concentration','lab-final-oil-count'])$(id).oninput=refreshLabFinalOilDraft;
   for(const id of ['lab-final-oil-pure','lab-final-oil-container'])$(id).onchange=refreshLabFinalOilDraft;
-  $('lab-production-materials').addEventListener('input',event=>{
-    const row=event.target.closest('.lab-production-material');
-    if(!row)return;
-    const mass=row.querySelector('.lab-material-mass');
-    if(!mass)return;
-    if(event.target!==mass)mass.value='';
-    labProductionOutputOptions();
-  });
   $('lab-production-cancel').onclick=()=>{state.editMedranoLabJob=null;state.pendingLabOrderItem=null;$('lab-production-type').disabled=false;closeDialog('lab-production-dialog')};
   $('lab-production-save').onclick=async()=>{const b=$('lab-production-save');b.disabled=true;try{await saveLabProduction()}catch(e){console.error(e);alert(e.message||'No se pudo guardar la producción.')}finally{b.disabled=false}};
   $('lab-production-finish-cancel').onclick=()=>{state.finishMedranoLabJob=null;closeDialog('lab-production-finish-dialog')};
   $('lab-production-finish-confirm').onclick=async()=>{const b=$('lab-production-finish-confirm');b.disabled=true;try{await finishLabProduction()}catch(e){console.error(e);alert(e.message||'No se pudo finalizar la producción.')}finally{b.disabled=false}};
   $('medrano-multi-add').onclick=()=>addMedranoMultiLine();
-  const closeMedranoMulti=()=>{
-    if($('medrano-multi-save').disabled)return;
-    if(state.medranoCreateAttempt&&!confirm('El guardado quedó sin confirmar. Si cerrás, revisá las comandas antes de crear otra. ¿Cerrar igual?'))return;
-    state.medranoCreateAttempt=null;
-    state.editMedranoMultiOrder=null;
-    closeDialog('medrano-multi-dialog');
-  };
-  $('medrano-multi-cancel').onclick=closeMedranoMulti;
-  $('medrano-multi-dialog').oncancel=event=>{event.preventDefault();closeMedranoMulti()};
+  $('medrano-multi-cancel').onclick=()=>{state.editMedranoMultiOrder=null;closeDialog('medrano-multi-dialog')};
   $('medrano-multi-save').onclick=async()=>{const button=$('medrano-multi-save');button.disabled=true;try{await saveMedranoMultiOrder()}catch(e){console.error(e);alert(e.message||'No se pudo guardar la comanda.')}finally{button.disabled=false}};
   $('lab-job-type').onchange=()=>{$('lab-job-patient-field').hidden=$('lab-job-type').value!=='comanda_paciente'};
   $('lab-job-unit').onchange=()=>configureWholeUnitInput($('lab-job-quantity'),$('lab-job-unit').value,false);
@@ -4624,16 +4072,7 @@ function scheduleDayChangeRefresh(){
   const cashNext=new Date(`${medranoCashTodayKey()}T00:00:01-03:00`).getTime()+86400000;
   state.dayChangeTimer=setTimeout(()=>{state.dayChangeTimer=null;if(state.session)refresh()},(cashView?cashNext:next.getTime())-now.getTime());
 }
-function render(){scheduleDayChangeRefresh();const isPalestina=renderSiteShell();syncAppNavigationHistory();bindMedranoDialogActions();const cb=$('header-config');if(cb&&isPalestina){const ok=currentRole()==='administrador';cb.hidden=!ok;cb.style.display=ok?'inline-flex':'none';cb.onclick=()=>{state.view='settings';state.room=null;state.roomDay=null;state.day=null;render()}}const hb=$('header-help');if(hb)hb.onclick=()=>{
-  helpPath=[];guideQuery=null;
-  if(isPalestina){state.view='help';state.room=null;state.roomDay=null;state.day=null}
-  else{
-    if(state.medranoView!=='help')medranoHelpReturn=state.medranoView;
-    state.medranoView='help';
-  }
-  render();
-};
-if(!isPalestina){renderMedrano();return} $('today-label').textContent=nice(today());
+function render(){scheduleDayChangeRefresh();const isPalestina=renderSiteShell();syncAppNavigationHistory();bindMedranoDialogActions();const cb=$('header-config');if(cb&&isPalestina){const ok=currentRole()==='administrador';cb.hidden=!ok;cb.style.display=ok?'inline-flex':'none';cb.onclick=()=>{state.view='settings';state.room=null;state.roomDay=null;state.day=null;render()}}const hb=$('header-help');if(hb&&isPalestina){hb.onclick=()=>{state.view='help';state.room=null;state.roomDay=null;state.day=null;render()}}if(!isPalestina){renderMedrano();return} $('today-label').textContent=nice(today());
 $('cancel-stock-movement').onclick=()=>closeDialog('stock-movement-dialog');
 $('stock-movement-cycle').onchange=updateStockMovementItems;
 $('stock-movement-type').onchange=updateStockMovementItems;
@@ -4649,236 +4088,11 @@ $('save-harvest').onclick=handleHarvestSave;
 $('delete-harvest').onclick=async()=>{try{await deleteHarvestDialog()}catch(e){console.error(e);alert(e.message||'No se pudo eliminar la cosecha.')}};
 
 document.querySelectorAll('.top-nav button').forEach(b=>{const view=b.dataset.view;const allowed=canViewOperations()&&(view==='harvests'?canViewHarvests():view==='stock'?canViewStock():view==='palestina-administracion'?canManagePalestina():true);b.hidden=!allowed;b.style.display=allowed?'':'none';b.classList.toggle('active',view==='cultivo-info'?cultivoInfoViews.has(state.view):view==='palestina-administracion'?['palestina-administracion','palestina-caja','palestina-sueldos'].includes(state.view):view===state.view)});if(!canViewOperations()){app.innerHTML='<section class="panel error-panel"><strong>Sin permisos</strong><p>Tu usuario no tiene acceso a la información operativa.</p></section>';return}if(state.view==='harvests'&&!canViewHarvests()){state.view='today';state.selectedHarvest=null;}if(state.view==='stock'&&!canViewStock()){state.view='today';state.stockRoom=null;state.stockCycle=null;}if(['palestina-administracion','palestina-caja','palestina-sueldos'].includes(state.view)&&!canManagePalestina())state.view='today';if(state.view==='settings'&&currentRole()!=='administrador')state.view='today';if(state.view==='palestina-administracion')renderPalestinaAdministration();if(state.view==='palestina-caja')renderPalestinaCash();if(state.view==='palestina-sueldos')renderPalestinaPayroll();if(state.view==='today')renderToday();if(state.view==='calendar')renderCalendar();if(state.view==='cultivo-info')renderCultivoInfo();if(state.view==='next-harvests')renderNextHarvests();if(state.view==='amendments')renderAmendmentsView();if(state.view==='parameters')renderParameters();if(state.view==='insumos')renderInsumos();if(state.view==='croquis')renderCroquisView();if(state.view==='rooms')renderRooms();if(state.view==='genetics')renderGenetics();if(state.view==='harvests')renderHarvests();if(state.view==='stock')renderStock();if(state.view==='help')renderHelp();if(state.view==='history')renderHistory();if(state.view==='settings')renderSettings()}
-const helpSections={
-  Palestina:{
-    'Hoy':{
-      'Tareas por sala':"El contador muestra cuántas tareas de la sala ya se completaron en la fecha elegida.\nMirá la fecha de arriba y ubicá la sala. Abrí la tarea pendiente.\nElegí quiénes trabajaron. Si aparece el detalle de insumos, compará cada cantidad y unidad con lo usado.\nConfirmá y verificá que la tarea quede realizada y avance el contador.\nSi falta vincular un artículo, revisá su nombre y unidad en Insumos. No registres además una salida manual por el mismo consumo.",
-      'Resumen y croquis':"El resumen sirve para seguir el trabajo del día. El croquis muestra la distribución de la sala.\nEntrá en Salas desde Info cultivo y elegí una flora.\nEn Resumen usá las flechas para cambiar de día y consultar las tareas.\nTocá Croquis para ubicar la cama y la posición que buscás.\nLa fecha del resumen corresponde a las tareas. Para consultar períodos de ocupación usá el historial de la sala.",
-      'Tareas generales':"Los pendientes generales se muestran aparte de las tareas de cada sala y pueden venir de días anteriores.\nEn Hoy revisá Tareas generales pendientes antes de agregar una nueva.\nUsá el botón de agregar y escribí un nombre que permita identificar el trabajo.\nCuando se termine, marcá la tarea y seleccioná a quienes participaron.\nSi todavía queda trabajo, dejala pendiente. Crear otra con el mismo nombre puede hacer que dos personas hagan lo mismo.",
-      'Historial':"El historial reúne los 60 días anteriores a hoy y permite revisar qué quedó registrado.\nAbrí Historial y tocá la fecha que querés consultar.\nBuscá la sala y compará el estado de la tarea con los responsables registrados.\nSi necesitás revisar otra fecha, volvé al listado o buscala en Calendario.\nPara una tarea de hoy usá Hoy. Si encontrás una tarea ya realizada, verificá quién la completó antes de modificarla."
-    },
-    Calendario:{
-      'Consultar un día':"El calendario permite revisar tanto el trabajo previsto como lo realizado en otras fechas.\nUsá las flechas para ubicar el mes. Verificá también el año.\nTocá el número del día y buscá la sala en el detalle.\nRevisá las tareas y sus estados. Volvé al calendario para comparar otra fecha.\nSi no encontrás una tarea, comprobá que no se haya reprogramado. Usá Volver a hoy antes de registrar el trabajo actual.",
-      'Ciclos y eventos':"La misma fecha puede corresponder a etapas distintas según la sala. Leé siempre el cartel junto al nombre de la sala.\nUbicá la sala y distinguí el número de ciclo de la semana de la etapa.\nEn Vege comprobá a qué flora se destina el ciclo. Abrí el día para ver las tareas de poda, esquejes o cosecha.\nPara Trimming identificá la flora de origen y buscá la tarea en Sala de trabajo.\nUn cartel indica una actividad programada. Para saber si se hizo, revisá el estado de la tarea. Las continuaciones pueden aparecer en varios días."
-    },
-    'Info cultivo':{
-      'Próximas cosechas':"Esta pantalla muestra las próximas diez fechas previstas para cada sala de flora.\nEntrá en Info cultivo y abrí Próxima cosecha.\nBuscá primero la sala y después el ciclo. Compará la fecha con el calendario.\nAbrí ese día para consultar las tareas relacionadas.\nUna fecha prevista no confirma que el trabajo se haya realizado. Verificá el estado del día antes de organizar al equipo.",
-      'Enmiendas':"La tabla es una referencia para identificar la tarea que corresponde a cada sala y etapa.\nElegí la tabla de la sala y ubicá la columna de la etapa que figura en Calendario.\nAbrí la tarea del día. Compará los artículos, cantidades y unidades con el registro que querés hacer.\nAl confirmar, revisá Historial de aplicaciones en Insumos para comprobar qué se descontó.\nSi el artículo figura en gramos en un lugar y en litros en otro, no copies el mismo número. Pedí que revisen el vínculo antes de confirmar.",
-      'Genéticas':"La ficha permite identificar una variedad aunque en el croquis aparezca abreviada.\nBuscá primero por nombre y después por nomenclatura.\nAbrí la ficha y compará los datos con la identificación que tenés en la sala.\nSi tenés dos coincidencias, verificá el código exacto antes de elegir una en el croquis.\nUn número o sufijo distinto puede identificar otra variante. Consultá con el encargado si no coincide la etiqueta.",
-      'Croquis':"El croquis refleja qué posición ocupa cada genética y permite repetir una carga en toda una pileta o bandeja.\nElegí sala, pileta o bandeja y tocá la maceta correspondiente.\nSeleccioná la genética. Usá la opción de completar únicamente si todas las posiciones que vas a cargar corresponden a la misma variedad.\nRevisá el resumen por genética y compará las cantidades con la sala.\nVaciar sala se usa cuando se desocupa por completo y cierra el período de ocupación. Para corregir una planta, abrí solo su posición.",
-      'Madres':"Madres se lleva como una lista de genéticas con cantidades, sin posiciones de macetas.\nDentro de Croquis elegí Madres y buscá el nombre o código de la variedad.\nSi ya existe, actualizá la cantidad de ejemplares. Si es nueva, comprobá primero cómo está identificada.\nGuardá y compará la cantidad que figura en la lista con el recuento físico.\nSi había tres ejemplares y agregaste uno, el total debe quedar en cuatro. Evitá crear una segunda fila por una diferencia de escritura.",
-      'Salas':"Cada tarjeta muestra la etapa de la sala y cuánto trabajo se completó en el día.\nEn Info cultivo entrá en Salas y elegí la que querés revisar.\nUsá las flechas para cambiar la fecha. Compará ciclo, etapa y tareas.\nEn las floras podés alternar Resumen y Croquis. Tocá Volver a hoy para regresar a la fecha actual.\nSi el contador parece incorrecto, revisá la fecha y las tareas pendientes de esa sala antes de volver a marcarlas.",
-      'Historial de aplicaciones':"Este registro permite rastrear los artículos descontados al confirmar una aplicación.\nAbrí Insumos y entrá en Historial de aplicaciones.\nBuscá la fecha y la sala. Revisá el detalle de artículos asociados a la tarea.\nCompará las cantidades y las unidades con el consumo que querías registrar.\nSi dudás de si se guardó, buscá la aplicación antes de repetirla. Una segunda salida manual también modificaría el saldo.",
-      'Parámetros':"La pantalla separa los valores de referencia de las mediciones tomadas en la sala.\nElegí la sala y verificá la fecha y la cama cuando corresponda.\nCargá las lecturas respetando la unidad que muestra cada campo. Revisá las comas decimales.\nGuardá y buscá la lectura en el historial del día para confirmar que quedó en la sala correcta.\nSi una lectura parece fuera de escala, compará el dato guardado con el instrumento y revisá la unidad antes de ingresar otra.",
-      'Insumos':"Stock actual indica cuánto queda. El mínimo sirve de referencia para saber qué artículos necesitan reposición.\nBuscá el artículo por nombre o filtrá por categoría y estado.\nVerificá la unidad. Antes de modificar el saldo, consultá las últimas aplicaciones que lo afectaron.\nSi corregís el campo de stock actual, ingresá el total que queda y comprobá el valor de A reponer.\nSi había 8 unidades y recibiste 5, el nuevo saldo es 13. Escribir 5 en un campo de saldo dejaría solo 5."
-    },
-    Cosechas:{
-      'Registrar una cosecha':"La carga asocia los pesos a una sala y un ciclo y genera las existencias correspondientes.\nBuscá el ciclo antes de crear la cosecha. Verificá sala, número y fecha.\nSepará las pesadas por genética y tamaño. Cargá los gramos y compará la suma de las líneas con el total.\nGuardá una vez y revisá la cosecha y sus partidas en Stock Palestina.\nSi la app tarda, buscá el ciclo antes de repetir la carga. Dos registros del mismo trabajo pueden alterar los totales.",
-      'Corregir una partida':"El peso cosechado y la cantidad que queda disponible pueden ser diferentes aunque la carga sea correcta.\nLocalizá la cosecha por sala y ciclo y abrí el detalle por genética y tamaño.\nCompará el peso original con el registro de pesaje. Revisá también las salidas del lote.\nCorregí la cosecha solo si el dato original estaba mal. Después verificá los saldos del ciclo.\nSi se cosecharon 500 g y salieron 200 g, corresponde conservar 500 g cosechados y consultar 300 g disponibles."
-    },
-    'Stock Palestina':{
-      'Disponible y ciclos':"El listado de disponibles reúne las partidas con saldo positivo. Los ciclos conservan también las agotadas.\nAbrí Stock Palestina y desplegá el disponible para buscar por genética o lote.\nPara rastrear una partida que ya no aparece, entrá en la sala y elegí su ciclo.\nCompará el stock inicial con el actual y revisá las entradas, salidas y ajustes por fecha.\nQue un lote ya no aparezca en disponibles puede significar que llegó a cero. No hace falta volver a cargar la cosecha.",
-      'Registrar movimiento':"Una entrada suma al disponible y una salida lo reduce. El movimiento queda relacionado con la partida original.\nElegí sala, ciclo y tipo de movimiento. Verificá la fecha y el destino u origen.\nSeleccioná las partidas y escribí los gramos de cada una. Usar todo disponible toma el saldo restante.\nRevisá el total de la confirmación y comprobá el saldo en el ciclo después de guardar.\nSi una salida supera el disponible, comprobá las salidas anteriores y el tamaño del lote. No aumentes el peso inicial para poder guardarla.",
-      'Transferencias a Medrano':"Un envío queda en viaje hasta que el equipo de Medrano registra la recepción.\nEn una salida elegí Medrano como destino y comprobá los códigos de lote.\nIngresá los gramos enviados por partida, verificá el total y confirmá una vez.\nBuscá el envío en las transferencias. Si informan una diferencia, abrí el detalle y cotejá ambas cantidades antes de resolverla.\nSi Medrano todavía no ve el ingreso, pedile que busque la recepción pendiente. Repetir la salida descontaría otra vez en Palestina."
-    },
-    Administración:{
-      'Caja':"Cada mes empieza con el saldo final del anterior. Los movimientos explican cómo se llega al saldo actual.\nElegí el mes y revisá el saldo inicial. Si no coincide, comprobá primero el cierre del mes anterior.\nEn Movimientos del mes tocá Movimiento. Elegí fecha, artículo, tipo, medio e importe. Usá Nuevo artículo solo si no existe.\nGuardá y verificá el efecto sobre el saldo. Para una carga errónea buscá Editar o Anular en la fila.\nUna corrección en un mes anterior puede afectar meses posteriores. Si el período está cerrado, consultá el historial antes de hacer un ajuste.",
-      'Asistencias y sueldos':"La planilla reúne al equipo por mes. Una persona puede tener asistencia y producción en la misma fecha.\nRevisá Valores por jornada y ubicá el día y el empleado. Elegí Completa, Parcial o Por horas según corresponda.\nPara trabajo por producción usá + Producción. Indicá empleado, fecha, trabajo, unidades y valor unitario.\nVerificá ambos conceptos en el día y el total generado del mes. Para modificar una carga usá Corregir registros.\nSi alguien trabajó media jornada y produjo 12 unidades, registrá la media jornada y agregá la producción aparte. No reemplaces una por otra.",
-      'Pagos':"Falta pagar incluye el saldo anterior, lo generado y los ajustes, menos los pagos ya registrados.\nEn Resumen de pagos buscá al empleado. Tocá Datos para comprobar la información de pago.\nTocá Pagar. El importe sugerido es el pendiente total. Para un pago semanal reemplazalo por lo efectivamente entregado.\nConfirmá y revisá Pagado en el mes y Falta pagar antes de hacer otro pago.\nSi quedan $80.000 y entregás $30.000, el pendiente debe bajar a $50.000. Si no coincide, revisá el mes, los ajustes y los pagos previos."
-    },
-    Configuración:{
-      'Copias de seguridad':"Una copia manual conserva un punto de referencia antes de realizar cambios importantes.\nEn Configuración revisá la fecha y el estado de la copia más reciente.\nTocá Crear backup manual y esperá la respuesta. Identificá la nueva copia por fecha e identificador.\nVerificá que terminó correctamente antes de descargarla o usarla en una prueba de recuperación.\nCrear una copia y comprobar que se puede recuperar son controles distintos. Antes de restaurar verificá el proyecto de destino y el identificador elegido.",
-      'Empleados compartidos':"La lista de empleados permite asignar responsables a las tareas. Las cuentas de acceso se gestionan por separado.\nEn Configuración buscá Empleados compartidos y revisá cómo está escrito cada nombre.\nEscribí un nombre por línea y evitá duplicados por apodos o espacios.\nGuardá la configuración y verificá que la persona aparezca al elegir responsables.\nSi alguien figura en las tareas pero no puede entrar a la app, revisá su cuenta y su estado en Usuarios.",
-      'Usuarios y permisos':"El rol determina las áreas visibles y las operaciones disponibles para cada cuenta.\nEn Usuarios comprobá si ya existe una cuenta para ese correo.\nPara un alta usá Crear cuenta. Completá los campos y revisá Permisos por rol antes de elegir el acceso.\nGuardá y verificá el rol y el estado activo de la cuenta en el listado.\nSi falta una sección, revisá primero la sede y el rol. Evitá dar acceso de administrador solo para resolver una duda de navegación.",
-      'Versión y acceso':"La versión permite comprobar si el equipo está usando la misma actualización.\nAbrí Configuración y anotá el número completo de versión.\nComparalo con el de otro dispositivo actualizado. Si difieren, guardá el trabajo pendiente y volvé a abrir la app con conexión.\nSi sigue distinto, registrá versión, dispositivo y pantalla donde aparece el problema.\nSi las versiones coinciden pero los botones cambian, compará los roles de ambas cuentas y la sede elegida."
-    }
-  },
-  Medrano:{
-    Medrano:{
-      'Panel general':"El tablero resume las dispensas del período y permite pasar de una categoría al detalle de cada producto.\nSeleccioná el período. Para revisar un mes concreto elegí el mes y comprobá el año.\nCompará los asociados distintos con las dispensas. Una misma persona puede tener varias entregas.\nBuscá el producto en el detalle y verificá las unidades antes de comparar cantidades.\nSi el tablero no coincide con Caja, revisá cuándo se cobró y cuándo se entregó cada comanda. Pueden ser días distintos."
-    },
-    Hoy:{
-      'Pendientes':"Hoy reúne el trabajo abierto de varios sectores. Cada tarjeta cuenta un tipo de pendiente.\nEmpezá por las comandas pendientes de cobro y los productos en preparación.\nAbrí la tarjeta para consultar el detalle en su módulo. Revisá también los envíos en viaje.\nDespués de registrar la operación, volvé a Hoy y verificá qué queda por resolver.\nUna comanda puede estar pagada y seguir en preparación. Para estar lista para entregar necesita también stock y preparación completos."
-    },
-    Administración:{
-      Comandas:"Una comanda agrupa los productos de un paciente. Guardar, cobrar y entregar son momentos distintos.\nBuscá al paciente y comprobá sus datos. Elegí la fecha y agregá una línea por producto.\nEn cada línea elegí categoría, producto y lote. Verificá la unidad, el disponible y los tokens del pedido completo.\nGuardá y buscá la comanda en pendientes. Revisá el detalle antes de cobrarla.\nSi no aparece un producto, comprobá que tenga saldo libre, precio y la categoría correcta. Si se cortó la conexión, buscá primero la comanda por paciente.",
-      'Aceites a pedido':"Esta opción permite pedir una presentación que todavía debe preparar Laboratorio.\nEn la línea de la comanda elegí Aceites y Preparar a pedido.\nCompletá perfil, proporción, concentración, presentación, portador y cantidad de unidades. Cotejá el origen indicado en el pedido.\nRevisá los tokens antes de guardar y comprobá que el pedido figure en Laboratorio.\nEl porcentaje de Rosin identifica el origen para el precio. Si los valores por gramo difieren y falta ese dato, revisá el pedido antes de cotizar.",
-      'Agregar productos':"La ficha comercial define cómo se identifica y cobra el producto. Las existencias se registran por separado.\nBuscá el nombre en Lista de precios y revisá la categoría y unidad de las coincidencias.\nPara un alta manual tocá Agregar producto. Completá nombre, categoría, unidad y tokens por unidad.\nSi viene de una producción terminada, buscá primero la ficha automática. Revisá el lote en Stock Medrano.\nUn producto puede figurar en precios sin tener existencias. Evitá crear otra ficha para corregir la falta de stock.",
-      'Historial y eliminadas':"El historial permite reconstruir una comanda anterior y consultar por qué se eliminó.\nEn Comandas abrí el historial y seleccioná el día correspondiente.\nBuscá al paciente y compará los productos, el total y el estado con el comprobante.\nSi no aparece, abrí Eliminadas y revisá el motivo registrado.\nAntes de volver a cargar una comanda que parecía perdida, comprobá también los pendientes y la fecha elegida.",
-      Pacientes:"La ficha reúne la identificación del paciente y permite consultar sus operaciones anteriores.\nBuscá por apellido o identificador. Si hay nombres parecidos, cotejá el número de socio y el documento.\nAntes de crear una ficha, descartá que ya exista. Verificá los datos y las fechas de vencimiento.\nAbrí el historial del paciente para revisar los cobros y las entregas que le corresponden.\nUn registro duplicado puede dividir el historial entre dos fichas. Si ya existe más de una, consultá con Administración antes de acreditar tokens.",
-      'Caja y tokens':"El efectivo se acumula entre días. La caja digital muestra lo ingresado durante el día y arranca en cero al día siguiente.\nPara cargar saldo a un paciente elegí Acreditar Tokens y verificá la ficha.\nIndicá tokens y medio de pago. Para una operación de caja independiente usá Movimiento e indicá concepto e importe.\nRevisá el movimiento de caja y, si hubo acreditación, el saldo del paciente.\nSi ya cobraste una comanda desde su botón de cobro, comprobá el registro antes de agregar un ingreso manual. Podrías duplicarlo.",
-      'Cobrar una comanda':"El cobro tiene en cuenta los tokens que ya tiene el paciente. El importe a recibir puede ser menor que el total del pedido.\nAbrí la comanda pendiente y verificá paciente, productos, total y saldo a favor.\nRevisá el faltante y seleccioná el medio de pago si corresponde. Confirmá solo después de comprobar el importe recibido.\nBuscá el estado Pagada y verificá el movimiento. La entrega se registra aparte en Dispensario.\nSi la comanda suma 10 tokens y el paciente tiene 4, quedan 6 por cubrir. Si la app avisa que cambió el saldo, volvé a revisar antes de cobrar.",
-      'Arqueo e historial':"El arqueo compara el efectivo contado con el saldo que calcula la caja. El ingreso digital se revisa por día.\nEn Caja verificá el día, el saldo acumulado y los movimientos de efectivo.\nContá el efectivo y abrí Arqueo y cierre. Compará lo contado con lo esperado y revisá las diferencias antes de confirmar.\nBuscá el cierre en Historial y verificá la fecha y los importes registrados.\nSi hay una diferencia, comprobá primero los medios de pago y los ingresos duplicados. Una operación digital registrada como efectivo altera el conteo.",
-      'Lista de precios':"Los precios se expresan en tokens por unidad. Los aceites finales con origen identificado usan el valor por gramo de cada resina.\nBuscá la ficha y revisá si se cobra por gramo, mililitro o unidad. Usá Sin precio para localizar pendientes.\nEn las filas editables ingresá los tokens y guardá. Rosin y Resina BHO tienen valores independientes. En aceites revisá el origen del lote.\nEn fichas compatibles usá Compartir precio para seguir otra tarifa. Cambiar vínculo y Precio independiente conserva el último valor al separar las fichas.\nAl cambiar una tarifa revisá las comandas pendientes sin pagar. Las ya pagadas conservan el importe cobrado."
-    },
-    Dispensario:{
-      'Entregar una comanda':"La dispensa confirma la entrega física y descuenta las cantidades de los lotes correspondientes.\nBuscá al paciente y abrí el detalle de la comanda. Compará productos, tamaños, lotes y cantidades con lo que vas a entregar.\nVerificá que esté pagada y que todos los artículos de laboratorio estén listos y vinculados a stock.\nAl entregar, marcá Dispensada y comprobá la salida en Movimientos.\nSi falta un solo artículo, revisá la preparación de esa línea. Evitá descontar el producto con un ajuste mientras la comanda siga pendiente.",
-      'Historial':"El historial de Dispensario permite comprobar una entrega anterior sin volver a procesar el pedido.\nAbrí Historial y buscá la fecha de entrega.\nIdentificá al paciente y compará la comanda, sus artículos y las cantidades.\nPara investigar una diferencia, cotejá el lote entregado con el historial de movimientos de stock.\nSi solo encontrás el cobro, buscá también en las comandas pendientes. El pago puede haberse registrado antes de la entrega."
-    },
-    Laboratorio:{
-      'Nueva producción':"Producción registra un trabajo que consume materiales y genera existencias. Para entregar un producto disponible usá el lote existente.\nEn Laboratorio tocá + Producción y elegí el tipo de trabajo. Para un pedido ya registrado abrilo desde su comanda.\nElegí los lotes y revisá las unidades de cada renglón. Controlá el resultado previsto antes de guardar.\nBuscá el trabajo en pendientes. Al guardar se reservan los materiales, incluso mientras el trabajo está en cola. Al finalizar se registra el resultado real.\nLos aceites base quedan como material intermedio. Para buscar un producto disponible para entrega, revisá el lote de producto final.",
-      'Otros preparados y precios':"Otro preparado permite registrar una categoría nueva y conservar la relación entre cada fórmula y sus lotes.\nEn + Producción elegí Otro preparado. Escribí o elegí la categoría y completá nombre, unidad y cantidad prevista.\nCargá cada lote una sola vez. Al finalizar revisá si la fórmula ya tiene ficha. Si es nueva podés indicar un nombre comercial.\nBuscá el lote en Stock → Laboratorio → Cremas y otros preparados. Filtrá por categoría y abrí Trazabilidad.\nRepetir la fórmula crea un lote bajo la misma ficha. Cambiar un ingrediente puede generar otra con precio pendiente. Verificá la tarifa antes de usarla en una comanda.",
-      'Trabajos y materiales':"Un trabajo pendiente se puede revisar antes de iniciarlo. Los materiales se reservan al guardar. Editar actualiza la reserva, iniciar la mantiene y cancelar la libera. El stock físico baja al finalizar.\nAbrí el detalle del trabajo y desplegá las materias primas. Cotejá el lote de cada renglón.\nCompará la cantidad requerida con el disponible libre de reservas. Si hace falta corregir, hacelo antes de iniciar.\nTocá Iniciar y comprobá el nuevo estado. Al terminar, ingresá el rendimiento real una sola vez.\nSi el stock físico parece suficiente pero el disponible es menor, consultá otros trabajos y comandas pendientes que usan el mismo lote.",
-      'Pedidos del dispensario':"La preparación debe quedar vinculada al renglón del pedido para que Dispensario pueda reconocer el resultado.\nBuscá la comanda pendiente en Laboratorio y cotejá el paciente y la presentación de cada línea.\nSi ya hay producto reservado, verificá el lote. Si requiere elaboración, abrí la preparación desde esa línea.\nAl terminar revisá el estado de cada producto de la comanda y comprobá qué queda pendiente.\nCrear un trabajo suelto puede dejar existencias sin asociar al pedido. Si el lote existe pero la línea sigue pendiente, revisá la vinculación antes de repetir la producción.",
-      'Finalización e historial':"El cierre descuenta los materiales y registra lo obtenido. El rendimiento real puede diferir de la cantidad prevista.\nAbrí el trabajo en proceso y compará el detalle con el registro del equipo.\nTocá Finalizar e ingresá la cantidad real en la unidad indicada. Si el formulario pide aclarar una diferencia, verificá los datos antes de seguir.\nBuscá el trabajo entre los finalizados de hoy o en Historial para días anteriores. Cotejá el lote obtenido y su trazabilidad.\nSi la pantalla tarda en actualizarse, revisá el historial y los movimientos antes de repetir la operación. Un trabajo cerrado no se vuelve a iniciar."
-    },
-    'Stock Medrano':{
-      'Dispensario y mostrador':"El saldo físico incluye lo reservado. El disponible indica cuánto queda libre para otras operaciones.\nEn Stock Medrano abrí Dispensario y elegí Flores o Mostrador.\nBuscá por nombre o lote. Comprobá tamaño, unidad y cantidades física, reservada y disponible.\nSi hay una diferencia, revisá los movimientos y las comandas pendientes del mismo artículo.\nSi hay 12 unidades físicas y 5 reservadas, quedan 7 libres. Para un conteo físico incluí las 5 que todavía están en el lugar.",
-      'Recepciones desde Palestina':"Una transferencia en viaje todavía requiere que Medrano confirme lo que recibió.\nBuscá el envío en Recepciones pendientes y cotejá el código de cada lote con el material recibido.\nIngresá la cantidad real de cada partida. Revisá cualquier diferencia con lo enviado antes de confirmar.\nComprobá el ingreso en el stock de destino y comunicá las diferencias a Palestina para su revisión.\nSi el envío ya no figura en pendientes, revisá los movimientos antes de agregar stock a mano. Podría estar recibido.",
-      'Traslados internos':"El envío y la recepción son dos pasos del mismo traslado entre Dispensario y Laboratorio.\nEn Dispensario ubicá el lote de flores y revisá los gramos disponibles.\nIndicá los gramos y usá «+ Agregar lote» para incluir otras genéticas. Revisá el total y enviá todo junto. Si falla un lote se cancela todo el envío. Confirmá cada lote por separado en Laboratorio. En destino abrí las recepciones pendientes y comprobá el código y el peso real.\nConfirmá la recepción y compará los movimientos de ambos sectores.\nSi ya salió de origen y todavía no aparece disponible en destino, buscá el traslado en viaje antes de repetirlo.",
-      'Laboratorio':"El inventario separa materiales, productos intermedios y productos terminados. Cada lote conserva su propio saldo.\nAbrí Stock Medrano → Laboratorio y elegí la categoría. Para otros preparados entrá en Cremas y otros preparados.\nBuscá el producto por nombre o lote. Compará la unidad y el disponible con el trabajo o pedido.\nEn los productos elaborados tocá Trazabilidad para consultar el trabajo, la fecha y los insumos registrados.\nEn registros anteriores puede aparecer el lote actual del insumo. Si falta una producción vinculada, consultá los movimientos antes de sacar conclusiones.",
-      'Mínimos y reposición':"Las alertas de stock permiten identificar artículos que requieren revisión antes de reponer.\nEn Hoy de Medrano localizá las alertas de stock y verificá el sector.\nRevisá los mínimos configurados y comprobá que cada valor esté en la unidad del producto.\nCompará el saldo con las reservas y los traslados pendientes antes de decidir la reposición.\nSi no aparecen alertas, comprobá que haya mínimos configurados. Un artículo sin mínimo puede necesitar revisión igualmente.",
-      'Control físico':"El control compara el recuento real con el saldo registrado y permite consultar las diferencias por sector.\nAbrí Control físico y filtrá por sector. Tocá el encabezado de una columna para ordenar la lista.\nIdentificá cada lote y cargá lo contado en la unidad indicada. Incluí las reservas que todavía están físicamente presentes.\nRevisá las diferencias y el motivo antes de confirmar. Consultá el control guardado en el historial.\nSi hubo movimientos durante el conteo, actualizá los datos y volvé a contar los artículos afectados. No uses cero para una fila que todavía no revisaste.",
-      'Movimientos':"El historial explica por qué cambió un saldo y permite distinguir una dispensa, un consumo, un traslado o un ajuste.\nAbrí el historial del sector y buscá el producto, lote y fecha que querés investigar.\nCompará el saldo anterior, la cantidad del movimiento y el saldo final. Verificá la unidad.\nBuscá la operación asociada y cotejá su hora y responsable con lo que se hizo.\nSi dos líneas parecen iguales, compará sus lotes y el origen del movimiento. Un traslado puede producir registros en dos sectores."
-    }
-  }
-};
-
-let helpPath=[];
-let medranoHelpReturn='stock';
-// La ayuda se arma de nuevo en cada navegación, incluso después de un cambio de rol.
-function guidesForCurrentRole(){
-  if(!canViewOperations())return {};
-  const role=currentRole();
-  if(role==='administrador')return helpSections;
-  if(role==='medrano'&&canAccessMedrano()){
-    const m=helpSections.Medrano,admin=m.Administración,stock=m['Stock Medrano'];
-    return {Medrano:{
-      Administración:{
-        Comandas:admin.Comandas,
-        'Aceites a pedido':admin['Aceites a pedido'],
-        'Historial y eliminadas':admin['Historial y eliminadas'],
-        Pacientes:admin.Pacientes,
-        'Caja y tokens':admin['Caja y tokens'],
-        'Cobrar una comanda':admin['Cobrar una comanda'],
-        'Historial de caja':"El historial permite revisar ingresos, egresos y cierres de fechas anteriores.\nEn Caja tocá Historial y elegí el día que querés consultar.\nCompará los movimientos en efectivo con los digitales. Revisá también los movimientos de tokens.\nBuscá el importe y la hora de la operación que querés comprobar.\nEl efectivo se acumula. Para controlar los ingresos digitales de ayer, abrí esa fecha en lugar de tomar el saldo de hoy.",
-        'Lista de precios':"Los tokens se muestran por unidad de venta. Revisá la presentación antes de informar un valor.\nBuscá el producto en Administración → Lista de precios.\nCompará la unidad y la presentación. Para aceites revisá también el lote y el origen indicado.\nSi aparece Sin precio, avisá a un administrador e indicá el nombre y el lote exactos.\nDos envases del mismo tamaño pueden tener distinta tarifa. Usá el valor de la fila que corresponde a la presentación solicitada."
-      },
-      Dispensario:m.Dispensario,
-      Laboratorio:m.Laboratorio,
-      'Stock Medrano':{
-        'Dispensario y mostrador':stock['Dispensario y mostrador'],
-        'Recepciones desde Palestina':stock['Recepciones desde Palestina'],
-        'Traslados internos':stock['Traslados internos'],
-        Laboratorio:stock.Laboratorio,
-        Movimientos:stock.Movimientos
-      }
-    }};
-  }
-  if(!canComplete())return {};
-  const p=helpSections.Palestina;
-  const sections={Hoy:p.Hoy,Calendario:p.Calendario,'Info cultivo':{...p['Info cultivo']}};
-  if(canViewHarvests())sections.Cosechas=p.Cosechas;
-  if(canManagePalestina()){
-    if(canViewStock())sections['Stock Palestina']=p['Stock Palestina'];
-    sections.Administración=p.Administración;
-  }
-  return {Palestina:sections};
-}
-function validGuidePath(guides,path){
-  if(!path.length)return true;
-  const [site,section,topic]=path;
-  if(site==='Comando por voz')return path.length===1&&Boolean(guides.Palestina);
-  if(![2,3].includes(path.length)||!Object.hasOwn(guides,site)||!Object.hasOwn(guides[site],section))return false;
-  return path.length===2||Object.hasOwn(guides[site][section],topic);
-}
-let guideQuery=null;
-function guideArticle(site,area,title,text){
-  const [intro,first,second,third,note]=text.split('\n');
-  return `<article class="panel guide-article"><small>${escapeHtml(site)} · ${escapeHtml(area)}</small>
-    <h2>${escapeHtml(title)}</h2><p>${escapeHtml(intro)}</p>
-    <h3>Paso a paso</h3><ol>${[first,second,third].map(step=>'<li>'+escapeHtml(step)+'</li>').join('')}</ol>
-    <aside><strong>Para tener en cuenta</strong><p>${escapeHtml(note)}</p></aside></article>`;
-}
-function searchGuides(guides,query){
-  const normalize=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const terms=normalize(query).trim().split(/\s+/);
-  const matches=[];
-  for(const [site,areas] of Object.entries(guides)){
-    for(const [area,pages] of Object.entries(areas)){
-      for(const [title,content] of Object.entries(pages)){
-        const path=[site,area,title],heading=normalize(path.join(' ')),body=normalize(content);
-        if(terms.every(word=>heading.includes(word)||body.includes(word)))matches.push({path,score:terms.filter(word=>heading.includes(word)).length});
-      }
-    }
-  }
-  return matches.sort((a,b)=>b.score-a.score).map(x=>x.path);
-}
 function renderHelp(){
-  if(guideQuery&&guideQuery.role!==currentRole())guideQuery=null;
-  const guides=guidesForCurrentRole();
-  if(!validGuidePath(guides,helpPath))helpPath=[];
-  if(!Object.keys(guides).length){
-    $('screen-title').textContent='Ayuda';
-    app.innerHTML='<section class="panel">No hay guías disponibles para este perfil.</section>';
-    return;
-  }
-  const medrano=state.site==='medrano';
-  const [site,section,topic]=helpPath;
-  const back=()=>{
-    if(medrano)state.medranoView=medranoHelpReturn;
-    else state.view='today';
-    render();
-  };
-  if(site==='Comando por voz'){
-    renderVoiceHelp();
-    app.insertAdjacentHTML('afterbegin','<button class="secondary" id="guide-back">← Ayuda</button>');
-  }else{
-    $('screen-title').textContent='Ayuda';
-    const sections=guides[site];
-    const pages=sections?.[section];
-    const sites=(medrano?['Medrano','Palestina']:['Palestina','Medrano']).filter(name=>guides[name]);
-    const button=(label,hint='')=>`<button type="button" class="medrano-stock-card guide-link" data-guide="${escapeHtml(label)}"><strong>${escapeHtml(label)}</strong><span>${escapeHtml(hint)}</span></button>`;
-    const group=(name,entries)=>`<section class="panel guide-section"><h2>${escapeHtml(name)}</h2><div class="medrano-stock-grid">${entries.map(([label,hint])=>button(label,hint)).join('')}</div></section>`;
-    const home=sites.map(name=>group(name,Object.entries(guides[name]).map(([label,topics])=>[label,Object.keys(topics).slice(0,3).map(t=>t.replace('Recepciones desde Palestina','Recepciones').replace('Transferencias a Medrano','Transferencias')).join(' · ')+(Object.keys(topics).length>3?'…':'') ]))).join('');
-    const search='<section class="panel guide-search"><label for="guide-query">¿Qué querés hacer?</label><input class="text-input" type="search" id="guide-query" placeholder="Buscá por tema o palabra clave" autocomplete="off"><div id="guide-results" aria-live="polite"></div></section>';
-    const content=topic?guideArticle(site,section,topic,pages[topic]):
-      section?group(site+' · '+section,Object.entries(pages).map(([title,text])=>[title,text.split('\n')[0]])):
-      search+'<div id="guide-index">'+(guides.Palestina?button('Comando por voz','Ver ejemplos y configurar el micrófono y la lectura de respuestas.'):'')+home+'</div>';
-    app.innerHTML='<button class="secondary" id="guide-back">← '+(topic&&guideQuery?'Resultados':topic?escapeHtml(section):section?'Ayuda':'Volver')+'</button>'+content;
-    const input=$('guide-query');
-    if(input&&!section){
-      const update=()=>{
-        const results=$('guide-results'),index=$('guide-index');
-        if(!results||!index)return;
-        const q=input.value.trim();
-        index.hidden=Boolean(q);
-        const matches=q?searchGuides(guides,q):[];
-        results.innerHTML=matches.map(([name,area,title],i)=>`<button type="button" class="guide-result" data-result="${i}"><small>${escapeHtml(name)} · ${escapeHtml(area)}</small><strong>${escapeHtml(title)}</strong></button>`).join('')||(q?'<p>No encontramos ese tema. Probá con menos palabras.</p>':'');
-        results.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>{
-          guideQuery={role:currentRole(),value:q};
-          helpPath=matches[Number(b.dataset.result)];
-          renderHelp();window.scrollTo(0,0);
-        });
-      };
-      if(guideQuery?.role===currentRole()){input.value=guideQuery.value;update()}
-      input.oninput=()=>{guideQuery=null;update()};
-    }
-    app.querySelectorAll('[data-guide]').forEach(b=>b.onclick=()=>{
-      const label=b.dataset.guide;
-      if(section)helpPath.push(label);
-      else if(label==='Comando por voz')helpPath=[label];
-      else helpPath=[b.closest('section').querySelector('h2').textContent,label];
-      renderHelp();
-      window.scrollTo(0,0);
-    });
-  }
-  $('guide-back').onclick=()=>{
-    if(helpPath.length===2||topic&&guideQuery)helpPath=[];
-    else if(helpPath.length)helpPath.pop();
-    else return back();
-    renderHelp();
-  };
-}
-function renderVoiceHelp(){
-  const sections=guidesForCurrentRole().Palestina;
-  if(!sections){helpPath=[];return renderHelp()}
-  const stock=Boolean(sections['Stock Palestina']),harvests=Boolean(sections.Cosechas);
-  $('screen-title').textContent='Comando por voz';
+  $('screen-title').textContent='Ayuda';
   app.innerHTML=`
     <section class="panel help-hero help-hero-compact">
-      <h2>Comando por voz</h2>
-      ${state.site==='medrano'?'<p>Para usar el micrófono, entrá en Palestina con un usuario habilitado.</p>':''}
+      <h2>Ayuda</h2>
       <p><strong>Para usar la voz:</strong> tocá 🎙️ una vez y hablá normalmente. El micrófono queda activo para varias órdenes seguidas. Para cerrarlo, tocá 🎙️ otra vez o decí <strong>“cerrar micrófono”</strong>.</p>
       <div class="help-rule"><strong>Regla:</strong> podés hacer consultas desde cualquier pantalla. Las modificaciones por voz solo funcionan en la sección correspondiente y siempre piden confirmación.</div>
     </section>
@@ -4887,19 +4101,19 @@ function renderVoiceHelp(){
       <article class="panel help-card help-card-quick"><h3>Consultas</h3><ul>
         <li>“¿Qué tareas quedaron pendientes?”</li>
         <li>“¿Cuándo se cosecha Flora 2?”</li>
-        ${stock?`<li>“¿Cuánto stock hay de GomuGomu?”</li>`:''}
-        ${harvests?`<li>“¿Cuánto produjo Flora 1 ciclo 8?”</li>`:''}
+        <li>“¿Cuánto stock hay de GomuGomu?”</li>
+        <li>“¿Cuánto produjo Flora 1 ciclo 8?”</li>
       </ul></article>
       <article class="panel help-card help-card-quick"><h3>Navegación</h3><ul>
         <li>“Abrir Calendario”</li>
-        ${stock?`<li>“Ir a Stock”</li>`:''}
+        <li>“Ir a Stock”</li>
         <li>“Ir a Flora 3”</li>
         <li>“Volver a hoy”</li>
       </ul></article>
       <article class="panel help-card help-card-quick"><h3>Acciones disponibles</h3><ul>
         <li>Desde Hoy o Calendario: “Agregar fumigación mañana en Flora 2”.</li><li>También podés completar: “Completar fumigación de Flora 2”. Reprogramar: “Reprogramar fumigación de Flora 2 para mañana”. Cancelar: “Cancelar fumigación de Flora 2”.</li>
         <li>Podés agregar responsables: “La hicieron Cone y Pata”.</li>
-        ${harvests?`<li>En Cosechas: “Nueva cosecha de Flora 3 ciclo 10”; con el formulario abierto: “Gomu Gomu 850 gramos”. Después seleccioná el tamaño del lote.</li>`:''}${stock?`<li>En Stock: “Mover todo el stock de Flora 3 ciclo 9 a Medrano”; con la ventana abierta: “Gomu Gomu 850 gramos” o “Usar todo disponible”.</li>`:''}<li>Nada se guarda hasta que confirmás.</li>
+        <li>En Cosechas: “Nueva cosecha de Flora 3 ciclo 10”; con el formulario abierto: “Gomu Gomu 850 gramos”. Después seleccioná el tamaño del lote.</li><li>En Stock: “Mover todo el stock de Flora 3 ciclo 9 a Medrano”; con la ventana abierta: “Gomu Gomu 850 gramos” o “Usar todo disponible”.</li><li>Nada se guarda hasta que confirmás.</li>
       </ul></article>
       <article class="panel help-card help-card-quick"><h3>Consejos</h3><ul>
         <li>Podés decir “Flora tres”, “Flora 3” o incluso si el teléfono escribe “Flora III”.</li>
@@ -4924,7 +4138,7 @@ function renderVoiceHelp(){
       <summary>Ver todos los comandos</summary>
       <div class="help-grid help-grid-expanded">
         <article class="help-card"><h3>Generales · navegación</h3><ul>
-          <li>“Abrir Hoy / Calendario / Croquis / Salas / Genéticas${harvests?' / Cosechas':''}${stock?' / Stock Palestina':''} / Ayuda”</li>
+          <li>“Abrir Hoy / Calendario / Croquis / Salas / Genéticas / Cosechas / Stock Palestina / Ayuda”</li>
           <li>“Ir a Flora 1 / 2 / 3” · “Mostrar Vege 1 / Vege 2 / Madres / Esquejes”</li>
           <li>“Ir a mañana” · “Día anterior” · “Volver a hoy”</li>
         </ul></article>
@@ -4943,12 +4157,12 @@ function renderVoiceHelp(){
         <article class="help-card"><h3>Salas · croquis</h3><ul>
           <li>Consulta: “¿Qué genética hay en la cama 4 de Flora 1?”</li><li>Consulta: “¿Cuántas plantas hay en Flora 2?”</li><li>Modificar desde Salas: “En Flora 2 cama 4 poner Mandarin”.</li><li>Modificar una planta: “En Flora 2 cama 4 planta 3 poner Gomu Gomu”.</li><li>Vaciar: “Vaciar cama 8 de Flora 3” · “Vaciar planta 3 de cama 8”.</li><li>Capacidad: “Poner 5 plantas en cama 3 de Flora 1”.</li><li>Los cambios se preparan y siempre requieren Guardar o Confirmar.</li>
         </ul></article>
-        ${stock?`<article class="help-card"><h3>Stock Palestina</h3><ul>
+        <article class="help-card"><h3>Stock Palestina</h3><ul>
           <li>“¿Cuánto stock total hay?”</li><li>“¿Cuánto stock hay de GomuGomu?”</li><li>“¿Cuánto queda del ciclo 9 de Flora 2?”</li><li>“¿Qué salidas hubo a Medrano?”</li><li>“¿Cuánto consumo interno hubo?”</li><li>“¿Qué movimientos hubo hoy?”</li><li>Preparar movimiento: “Mover todo el stock de Flora 3 ciclo 9 a Medrano”.</li><li>Con la ventana abierta: “Gomu Gomu 850 gramos” · “Todo de Mandarin” · “Quitar Sugar Cane” · “Usar todo disponible” · “Seleccionar todas”.</li><li>Los movimientos nunca se guardan por voz: revisá y tocá Guardar movimientos.</li>
-        </ul></article>`:''}
-        ${harvests?`<article class="help-card"><h3>Cosechas</h3><ul>
+        </ul></article>
+        <article class="help-card"><h3>Cosechas</h3><ul>
           <li>Consulta: “¿Cuánto produjo Flora 1 ciclo 8?”</li><li>Consulta: “¿Cuál fue la última cosecha de Flora 3?”</li><li>Cargar: “Nueva cosecha de Flora 3 ciclo 10”.</li><li>Con el formulario abierto, una pesada por frase: “Gomu Gomu 850 gramos” · “Mandarin 1 kilo 150”.</li><li>Seleccioná Grande, Mediano o Chico en cada genética antes de guardar.</li><li>Podés repetir la misma genética: cada frase agrega otra pesada y el total se suma solo si el tamaño coincide.</li><li>Correcciones: “Quitar última pesada/pasada” · “Corregir última pesada/pasada a 920 gramos”.</li><li>Opcional: “Meta 9 kilos” · “108 plantas”.</li><li>La cosecha nunca se guarda por voz: revisá y tocá Guardar.</li>
-        </ul></article>`:''}
+        </ul></article>
         <article class="help-card"><h3>Genéticas</h3><ul>
           <li>“¿Cuál es la nomenclatura de Mandarin Cookies?”</li><li>“¿Cuál es el linaje de GomuGomu?”</li><li>“¿Qué cannabinoides tiene GomuGomu?”</li><li>“¿Qué genéticas están activas?”</li><li>“¿Qué genéticas tienen CBD?”</li>
         </ul></article>
@@ -4983,7 +4197,7 @@ function renderToday(){
   bind(d);
   bindGeneralTasks();
 }
-function renderCalendar(){ $('screen-title').textContent='Calendario';if(state.day){renderDay(state.day);return}const m=state.month,now=today(),currentMonth=m.getFullYear()===now.getFullYear()&&m.getMonth()===now.getMonth(),first=new Date(m.getFullYear(),m.getMonth(),1),start=add(first,-((first.getDay()+6)%7)),days=Array.from({length:42},(_,i)=>add(start,i));app.innerHTML=`<div class="calendar-today-action"><button id="back-today" class="secondary" ${currentMonth?'disabled':''}>Volver a hoy</button></div><div class="toolbar"><button id="prev">‹</button><strong>${monthName(m)}</strong><button id="next">›</button></div><p class="muted calendar-vege-legend">V1 y V2: semana desde el ingreso a Vege; C indica el ciclo de Flora de destino.</p><div class="calendar">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x=>`<div class="dow">${x}</div>`).join('')}${days.map(d=>{const x=tasks(d),n=x.filter(done).length,hasPastPending=diff(d,now)<0&&x.some(t=>!done(t)),hasHarvest=x.some(t=>t.task==='Cosecha');return`<div class="day-cell ${same(d,now)?'today':''} ${hasPastPending?'past-pending':''} ${hasHarvest?'harvest-day':''} ${d.getMonth()===m.getMonth()?'':'dim'}" data-date="${ymd(d)}"><div class="day-num">${d.getDate()}</div><div class="day-state">${rules.filter(r=>r.type==='flora'||r.type==='vege').map(r=>calendarRoomMarkup(r,d,x)).join('')}</div><div class="day-done">${taskCounter(n,x.length)}</div></div>`}).join('')}</div>`;$('back-today').onclick=()=>{state.day=null;state.month=new Date(now.getFullYear(),now.getMonth(),1);render()};$('prev').onclick=()=>{state.month=new Date(m.getFullYear(),m.getMonth()-1,1);render()};$('next').onclick=()=>{state.month=new Date(m.getFullYear(),m.getMonth()+1,1);render()};app.querySelectorAll('[data-date]').forEach(x=>x.onclick=()=>{state.day=parse(x.dataset.date);render()})}
+function renderCalendar(){ $('screen-title').textContent='Calendario';if(state.day){renderDay(state.day);return}const m=state.month,now=today(),currentMonth=m.getFullYear()===now.getFullYear()&&m.getMonth()===now.getMonth(),first=new Date(m.getFullYear(),m.getMonth(),1),start=add(first,-((first.getDay()+6)%7)),days=Array.from({length:42},(_,i)=>add(start,i));app.innerHTML=`<div class="calendar-today-action"><button id="back-today" class="secondary" ${currentMonth?'disabled':''}>Volver a hoy</button></div><div class="toolbar"><button id="prev">‹</button><strong>${monthName(m)}</strong><button id="next">›</button></div><p class="muted calendar-vege-legend">V1 y V2: semana desde el ingreso a Vege; C indica el ciclo de Flora de destino.</p><div class="calendar">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x=>`<div class="dow">${x}</div>`).join('')}${days.map(d=>{const x=tasks(d),n=x.filter(done).length,hasPastPending=diff(d,now)<0&&x.some(t=>!done(t)),hasHarvest=x.some(t=>t.task==='Cosecha');return`<div class="day-cell ${same(d,now)?'today':''} ${hasPastPending?'past-pending':''} ${hasHarvest?'harvest-day':''} ${d.getMonth()===m.getMonth()?'':'dim'}" data-date="${ymd(d)}"><div class="day-num">${d.getDate()}</div>${hasHarvest?'<div class="calendar-harvest-badge">COSECHA</div>':''}<div class="day-state">${rules.filter(r=>r.type==='flora'||r.type==='vege').map(r=>calendarRoomState(r,d)).join('<br>')}</div><div class="day-done">${taskCounter(n,x.length)}</div></div>`}).join('')}</div>`;$('back-today').onclick=()=>{state.day=null;state.month=new Date(now.getFullYear(),now.getMonth(),1);render()};$('prev').onclick=()=>{state.month=new Date(m.getFullYear(),m.getMonth()-1,1);render()};$('next').onclick=()=>{state.month=new Date(m.getFullYear(),m.getMonth()+1,1);render()};app.querySelectorAll('[data-date]').forEach(x=>x.onclick=()=>{state.day=parse(x.dataset.date);render()})}
 function renderDay(d){
   const ts=tasks(d),n=ts.filter(done).length;
   const completedGeneral=generalTasksForDate(d);
@@ -5017,7 +4231,7 @@ function renderCroquisView(){
   $('screen-title').textContent='Croquis';
   const floraRooms=rules.filter(rule=>rule.type==='flora');
   if(!state.room){
-    app.innerHTML=`<button id="back-cultivo-info" class="secondary cultivo-info-back" type="button">← Info cultivo</button><section class="panel cultivo-info-head"><h2>Croquis</h2><p class="muted">Elegí una sala para abrir directamente la distribución actual de camas y plantas.</p></section><section class="harvest-room-selector" aria-label="Salas con croquis">${floraRooms.map(room=>{const roomBeds=beds(room.name),roomPlants=roomBeds.flatMap(plants),occupied=roomPlants.filter(plant=>plant.ocupada).length;return`<button class="panel harvest-room-button" type="button" data-croquis-room="${room.name}"><span>${room.name}</span><strong>${roomBeds.length} camas · ${occupied}/${roomPlants.length} plantas</strong></button>`}).join('')}${['Vege 1','Vege 2','Esquejes','Madres'].map(n=>`<button class="panel harvest-room-button" data-croquis-room="${n}"><span>${n}</span><strong>${n==='Madres'?'Lista de genéticas':n==='Esquejes'?'26 almácigos de 36':nurseryTrayCount(n)+' bandejas de 9'}</strong></button>`).join('')}</section>`;
+    app.innerHTML=`<button id="back-cultivo-info" class="secondary cultivo-info-back" type="button">← Info cultivo</button><section class="panel cultivo-info-head"><h2>Croquis</h2><p class="muted">Elegí una sala para abrir directamente la distribución actual de camas y plantas.</p></section><section class="harvest-room-selector" aria-label="Salas con croquis">${floraRooms.map(room=>{const roomBeds=beds(room.name),roomPlants=roomBeds.flatMap(plants),occupied=roomPlants.filter(plant=>plant.ocupada).length;return`<button class="panel harvest-room-button" type="button" data-croquis-room="${room.name}"><span>${room.name}</span><strong>${roomBeds.length} camas · ${occupied}/${roomPlants.length} plantas</strong></button>`}).join('')}${['Vege 1','Vege 2','Esquejes','Madres'].map(n=>`<button class="panel harvest-room-button" data-croquis-room="${n}"><span>${n}</span><strong>${n==='Madres'?'Lista de genéticas':n==='Esquejes'?'26 almácigos de 36':'11 bandejas de 9'}</strong></button>`).join('')}</section>`;
     $('back-cultivo-info').onclick=openCultivoInfo;
     app.querySelectorAll('[data-croquis-room]').forEach(button=>button.onclick=()=>{state.room=button.dataset.croquisRoom;state.tab='croquis';render()});
     return;
@@ -5299,8 +4513,7 @@ async function saveHarvestDialog(){
   });
   if(!harvestSaveRequestKey)harvestSaveRequestKey=crypto.randomUUID();
   closeDialog('harvest-dialog');
-  const save=await db.rpc('guardar_cosecha_completa_v94',{
-    p_version:state.editHarvest?.updated_at??null,
+  const save=await db.rpc('guardar_cosecha_completa',{
     p_cosecha_id:state.editHarvest?.id||null,
     p_idempotency_key:harvestSaveRequestKey,
     p_fecha:payload.fecha,
@@ -5342,7 +4555,6 @@ function stockSearchNormalize(value){
 function stockSortValue(cell,type){
   const raw=cell?.dataset?.sortValue ?? cell?.textContent ?? '';
   if(type==='number'){
-    if(cell?.dataset?.sortValue==='')return null;
     const cleaned=String(raw).replace(/[^0-9,.-]/g,'').replace(/\.(?=.*\.)/g,'').replace(',','.');
     const n=Number(cleaned);return Number.isFinite(n)?n:-Infinity;
   }
@@ -5361,12 +4573,10 @@ function bindStockTableTools(root=document){
     const table=wrapper.querySelector('table');
     if(!table)return;
     const rows=()=>Array.from(table.tBodies?.[0]?.rows||[]).filter(r=>!r.dataset.emptyRow);
-    const family=wrapper.querySelector('[data-family-filter]');
     const applyFilter=()=>{
       const q=stockSearchNormalize(input?.value||'');
-      rows().forEach(row=>{row.hidden=Boolean(family?.value&&row.dataset.family!==family.value)||!!q&&!stockSearchNormalize(row.textContent).includes(q)});
+      rows().forEach(row=>{row.hidden=!!q&&!stockSearchNormalize(row.textContent).includes(q)});
     };
-    family?.addEventListener('change',applyFilter);
     if(input)input.addEventListener('input',applyFilter);
     table.querySelectorAll('th[data-sort-type]').forEach((th,index)=>{
       th.classList.add('stock-sortable');
@@ -5381,11 +4591,10 @@ function bindStockTableTools(root=document){
         const body=table.tBodies[0];
         rows().sort((a,b)=>{
           const av=stockSortValue(a.cells[col],type),bv=stockSortValue(b.cells[col],type);
-          if(av===null||bv===null)return av===bv?0:av===null?1:-1;
           const cmp=(typeof av==='number'&&typeof bv==='number')?av-bv:String(av).localeCompare(String(bv),'es',{numeric:true,sensitivity:'base'});
           return dir==='asc'?cmp:-cmp;
         }).forEach(r=>body.appendChild(r));
-        if(input)applyFilter();
+        applyFilter();
       };
       th.addEventListener('click',sort);
       th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sort()}});
@@ -5439,7 +4648,7 @@ function renderPalestinaTransfers(){
   const inTransitHtml=inTransit.length?`<section class="panel transfer-panel"><div class="stock-section-head"><div><h3>En viaje a Medrano</h3><p class="muted">Estas cantidades ya salieron del stock disponible de Palestina y todavía no ingresaron al stock de Medrano.</p></div><span class="transfer-badge en-viaje">${inTransit.length} envío${inTransit.length===1?'':'s'}</span></div><div class="transfer-list">${inTransit.map(t=>{const items=transferItems(t.id);return `<div class="transfer-card"><div class="transfer-card-head"><div><strong>${escapeHtml(t.sala_origen||'Palestina')} · Ciclo ${escapeHtml(String(t.ciclo_numero??'—'))}</strong><span>${t.fecha_envio?parse(t.fecha_envio).toLocaleDateString('es-AR'):'—'} · ${formatGrams(transferSentTotal(t))}</span></div><span class="transfer-badge en-viaje">En viaje</span></div><div class="transfer-items-mini">${items.map(i=>`<span><strong>${escapeHtml(i.numero_lote||'—')}</strong> · ${escapeHtml(i.nombre_historico||'Sin genética')} · ${formatGrams(i.gramos_enviados)}</span>`).join('')}</div></div>`}).join('')}</div></section>`:'';
   const diffHtml=differences.length?`<section class="panel transfer-panel transfer-alert"><div class="stock-section-head"><div><h3>⚠ Diferencias de recepción en Medrano</h3><p class="muted">Revisá cada diferencia y cerrala indicando qué ocurrió con ese stock.</p></div><span class="transfer-badge diferencia">${differences.length} alerta${differences.length===1?'':'s'}</span></div><div class="transfer-list">${differences.map(t=>{
     const items=transferItems(t.id).filter(i=>Math.abs(transferDifferenceAmount(i))>=0.005&&!transferDifferenceResolved(i));
-    return `<div class="transfer-card"><div class="transfer-card-head"><div><strong>${escapeHtml(t.sala_origen||'Palestina')} · Ciclo ${escapeHtml(String(t.ciclo_numero??'—'))}</strong><span>Recibido ${t.fecha_recepcion?fechaComprobante(t.fecha_recepcion):'—'}</span></div><span class="transfer-badge diferencia">Con diferencia</span></div><div class="transfer-diff-grid">${items.map(i=>{
+    return `<div class="transfer-card"><div class="transfer-card-head"><div><strong>${escapeHtml(t.sala_origen||'Palestina')} · Ciclo ${escapeHtml(String(t.ciclo_numero??'—'))}</strong><span>Recibido ${t.fecha_recepcion?new Date(t.fecha_recepcion).toLocaleString('es-AR'):'—'}</span></div><span class="transfer-badge diferencia">Con diferencia</span></div><div class="transfer-diff-grid">${items.map(i=>{
       const d=transferDifferenceAmount(i);
       const actions=d<0
         ? `<details class="transfer-resolve-menu"><summary class="secondary compact-button">Resolver</summary><div class="transfer-resolve-options"><button type="button" class="secondary compact-button" data-resolve-transfer-item="${i.id}" data-resolution="recuperado_palestina">Recuperado</button><button type="button" class="danger compact-button" data-resolve-transfer-item="${i.id}" data-resolution="perdida">Registrar pérdida</button></div></details>`
@@ -5627,51 +4836,8 @@ function renderStockCycleDetail(cycle,canManage){
   <section class="panel stock-detail-panel"><div class="stock-section-head"><div><h3>Registro de movimientos</h3><p class="muted">Agrupado por día. Abrí una fecha para ver el detalle completo.</p></div>${canManage?`<button class="primary compact-button" data-stock-add-cycle="${cycle.id}">+ Movimiento</button>`:''}</div>${renderPalestinaMovementDays(movements)}</section>`;
 }
 
-let stockTransferForm=null;
-function transferPrefix(){return 'rainbows.traspaso.v97.'+state.session.user.id+':'}
-function pendingStockTransfer(prefix){
-  for(let i=0;i<localStorage.length;i++){
-    const key=localStorage.key(i);
-    if(key?.startsWith(prefix)){
-      const saved=JSON.parse(localStorage.getItem(key));
-      if(saved)return saved;
-    }
-  }
-  return null;
-}
-function displayStockTransferAttempt(attempt){
-  $('stock-movement-fields').hidden=Boolean(attempt);
-  const info=$('stock-transfer-pending');
-  info.hidden=!attempt;
-  if(attempt)info.textContent='Envío a Medrano pendiente de confirmación · '+attempt.p_fecha+' · '+attempt.p_items.map(item=>{
-    const stock=state.stockItems.find(row=>row.id===item.existencia_id);
-    return (stock?.numero_lote||stock?.nombre_historico||item.existencia_id)+' ('+formatGrams(item.gramos)+')';
-  }).join(', ')+'. Reintentá para confirmar este mismo envío.';
-  $('save-stock-movement').textContent=attempt?'Reintentar envío':'Guardar movimientos';
-}
-async function submitStockTransfer(form){
-  const attempt=form.attempt;
-  if(form.prefix!==transferPrefix())throw new Error('Cambió el usuario. Volvé a abrir el formulario.');
-  const key=form.prefix+attempt.p_solicitud;
-  // Un reintento usa los datos enviados, incluso si el saldo visible ya cambió.
-  const result=await db.rpc('crear_transferencia_medrano_v95',attempt);
-  if(result.error){
-    if(/^[0-9A-Z]{5}$/.test(result.error.code||'')&&!/^(08|57)/.test(result.error.code)){
-      localStorage.removeItem(key);
-      form.attempt=null;
-      if(form===stockTransferForm)displayStockTransferAttempt(null);
-    }
-    throw result.error;
-  }
-  if(!result.data)throw new Error('No se pudo confirmar el envío. Tocá Reintentar envío.');
-  localStorage.removeItem(key);
-}
 function openStockMovement(preselectedCycleId=null){
   if(!canManagePalestina())return;
-  try{
-    const prefix=transferPrefix(),attempt=pendingStockTransfer(prefix);
-    stockTransferForm={prefix,attempt,id:attempt?.p_solicitud||crypto.randomUUID()};
-  }catch{alert('No se pudo leer el almacenamiento de envíos. Revisalo antes de continuar.');return}
   const cycles=state.stockCycles.filter(c=>!state.stockRoom||c.sala===state.stockRoom).sort((a,b)=>a.sala.localeCompare(b.sala)||Number(b.ciclo)-Number(a.ciclo));
   const cycleId=preselectedCycleId||state.stockCycle||cycles[0]?.id||'';
   $('stock-movement-cycle').innerHTML=cycles.map(c=>`<option value="${c.id}" ${String(c.id)===String(cycleId)?'selected':''}>${escapeHtml(c.sala)} · Ciclo ${c.ciclo}</option>`).join('');
@@ -5681,9 +4847,7 @@ function openStockMovement(preselectedCycleId=null){
   $('stock-movement-notes').value='';
   if($('stock-movement-search'))$('stock-movement-search').value='';
   updateStockMovementItems();
-  displayStockTransferAttempt(stockTransferForm.attempt);
   $('stock-movement-dialog').showModal();
-  return !stockTransferForm.attempt;
 }
 function stockMovementSelectableItems(){
   const cycleId=$('stock-movement-cycle').value;
@@ -5781,13 +4945,6 @@ function updateStockMovementSummary(){
 }
 async function saveStockMovement(){
   if(!canManagePalestina())throw new Error('No tenés permiso para registrar movimientos de Stock Palestina.');
-  const form=stockTransferForm;
-  if(!form||form.prefix!==transferPrefix())throw new Error('Volvé a abrir el movimiento con tu usuario.');
-  if(form.attempt){
-    await submitStockTransfer(form);
-    if(form===stockTransferForm){closeDialog('stock-movement-dialog');await refresh()}
-    return;
-  }
   const cycleId=$('stock-movement-cycle').value;
   const type=$('stock-movement-type').value;
   const rows=selectedStockMovementRows();
@@ -5818,12 +4975,8 @@ async function saveStockMovement(){
     const missingLot=payloads.find(p=>!String(p.numero_lote||'').trim());
     if(missingLot)throw new Error(`No se puede enviar ${missingLot.nombre_historico||'una genética'} a Medrano porque no tiene número de lote.`);
     const rpcItems=payloads.map(p=>({existencia_id:p.existencia_id,gramos:p.gramos}));
-    const attempt={p_solicitud:form.id,p_ciclo_id:cycleId,p_fecha:date,p_observaciones:notes,p_items:rpcItems};
-    localStorage.setItem(form.prefix+form.id,JSON.stringify(attempt));
-    form.attempt=attempt;
-    displayStockTransferAttempt(attempt);
-    await submitStockTransfer(form);
-    if(form!==stockTransferForm)return;
+    const q=await db.rpc('crear_transferencia_medrano',{p_ciclo_id:cycleId,p_fecha:date,p_observaciones:notes,p_items:rpcItems});
+    if(q.error)throw q.error;
   }else{
     const q=await db.from('stock_movimientos').insert(payloads);
     if(q.error)throw q.error;
@@ -5853,7 +5006,7 @@ function renderHistory(){
 const BACKUP_FUNCTION='rainbows-backups';
 function backupDate(value){
   if(!value)return'—';
-  return new Date(value).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Buenos_Aires'});
+  return new Date(value).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Argentina/Buenos_Aires'});
 }
 function backupSize(bytes){
   const n=Number(bytes||0);
@@ -6146,9 +5299,6 @@ async function start(session){
   $('app').innerHTML='<section class="panel">Cargando información compartida…</section>';
 
   try{
-    const minimum=await db.rpc('rainbows_version_minima');
-    if(minimum.error)throw new Error('No se pudo verificar la versión de Supabase. Revisá la conexión y que esté instalado el SQL 3.26.97.');
-    if(APP_VERSION.localeCompare(minimum.data,'en',{numeric:true})<0)throw new Error('Recargá Rainbows para continuar con la versión actualizada.');
     await load();
     if(!state.profile){const message='Tu cuenta no tiene un perfil habilitado. Pedile acceso a un administrador.';$('auth-message').textContent=message;await db.auth.signOut();throw new Error(message);}
     if(!state.profile.activo){const message='Tu usuario está desactivado.';$('auth-message').textContent=message;await db.auth.signOut();throw new Error(message);}
@@ -6998,7 +6148,7 @@ function executeVoiceStockMovementAction(rawText){
   }
   const type=text.includes('entrada')?'entrada':'salida';
   const d=voiceHasExplicitDate(text)?voiceDateFromText(text):today();
-  if(!openStockMovement(context.cycle.id))return {ok:true,message:'Revisá el envío pendiente antes de preparar otro movimiento.'};
+  openStockMovement(context.cycle.id);
   $('stock-movement-type').value=type;updateStockMovementItems();
   $('stock-movement-date').value=ymd(d);
   if(text.includes('medrano'))$('stock-movement-destination').value='Medrano';
