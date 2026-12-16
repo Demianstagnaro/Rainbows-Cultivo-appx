@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.109';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.110';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.109';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.110';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.109';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.110';
 
-const APP_VERSION='3.26.109';
+const APP_VERSION='3.26.110';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -1638,37 +1638,85 @@ function pendingMedranoTransfer(){
   const saved=localStorage.getItem(medranoTransferKey());
   return saved?JSON.parse(saved):null;
 }
+function labTransferFields(){
+  return [[$('lab-transfer-lot'),$('lab-transfer-grams')],...Array.from($('lab-transfer-extra')?.children||[],row=>[row.querySelector('select'),row.querySelector('input')])];
+}
+function labTransferFree(lot){
+  return Math.round((Number(lot.gramos_actual)-medranoTotalReserved('flores',lot.id,null))*1000)/1000;
+}
+function updateLabTransferForm(locked){
+  const fields=labTransferFields();
+  const used=new Set(fields.map(([select])=>select.value).filter(Boolean));
+  let total=0;
+  for(const [select,quantity] of fields){
+    select.disabled=quantity.disabled=locked;
+    for(const option of select.options||[])option.disabled=!!option.value&&used.has(option.value)&&option.value!==select.value;
+    total+=Number(quantity.value)||0;
+  }
+  $('save-lab-transfer').textContent=locked?'Confirmar envío pendiente':'Enviar a laboratorio';
+  const add=$('lab-transfer-add');
+  if(!add)return;
+  add.disabled=locked||fields.length>=fields[0][0].options.length-1;
+  for(const b of $('lab-transfer-extra').querySelectorAll('button'))b.disabled=locked;
+  $('lab-transfer-total').textContent='Total · '+formatGrams(total);
+}
 function openMedranoLabTransfer(){
   if(!canManageMedrano()||!state.medranoStockReady)return;
   const pending=pendingMedranoTransfer();
-  const free=l=>Number(l.gramos_actual)-medranoTotalReserved('flores',l.id,null);
-  const lots=state.medranoDispensarioLots.filter(l=>free(l)>0||l.id===pending?.p_lote_id);
-  const select=$('lab-transfer-lot'),quantity=$('lab-transfer-grams');
-  select.innerHTML='<option value="">Seleccionar lote</option>'+lots.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.codigo_lote)} · ${escapeHtml(medranoLotGeneticName(l))} · ${formatGrams(free(l))} libres</option>`).join('');
-  if(pending&&!lots.some(l=>l.id===pending.p_lote_id))select.add(new Option('Traslado por confirmar',pending.p_lote_id));
-  select.value=pending?.p_lote_id||'';quantity.value=pending?.p_gramos??'';
-  select.disabled=quantity.disabled=Boolean(pending);
-  $('save-lab-transfer').textContent=pending?'Confirmar envío pendiente':'Enviar a laboratorio';
-  $('lab-transfer-dialog').showModal();
+  const items=pending?.p_items||[pending];
+  const extra=$('lab-transfer-extra'),dialog=$('lab-transfer-dialog');
+  extra.replaceChildren();
+  const options='<option value="">Seleccionar lote</option>'+state.medranoDispensarioLots.flatMap(l=>{
+    const free=labTransferFree(l);
+    if(!(free>0)&&!items.some(i=>i?.p_lote_id===l.id))return [];
+    return [`<option value="${escapeHtml(l.id)}">${escapeHtml(l.codigo_lote)} · ${escapeHtml(medranoLotGeneticName(l))} · ${formatGrams(free)} libres</option>`];
+  }).join('');
+  function addLine(item,first=false){
+    const row=first?$('lab-transfer-first'):$('lab-transfer-first').cloneNode(true);
+    const select=row.querySelector('select'),quantity=row.querySelector('input');
+    if(!first){
+      for(const el of [row,select,quantity])el.removeAttribute('id');
+      const remove=document.createElement('button');
+      remove.type='button';remove.className='secondary';remove.textContent='Quitar lote';
+      remove.onclick=()=>{row.remove();updateLabTransferForm(false)};
+      row.append(remove);extra.append(row);
+    }
+    select.innerHTML=options;
+    if(item&&!state.medranoDispensarioLots.some(l=>l.id===item.p_lote_id))select.add(new Option('Traslado por confirmar',item.p_lote_id));
+    select.value=item?.p_lote_id||'';quantity.value=item?.p_gramos??'';
+  }
+  items.forEach((item,i)=>addLine(item,i===0));
+  $('lab-transfer-add').onclick=()=>{addLine(null);updateLabTransferForm(false);extra.lastElementChild.querySelector('select').focus()};
+  dialog.oninput=()=>updateLabTransferForm(false);
+  dialog.querySelector('form').onsubmit=e=>e.preventDefault();
+  updateLabTransferForm(!!pending);
+  dialog.showModal();
 }
 async function sendMedranoLabTransfer(){
   let attempt=pendingMedranoTransfer();
   if(!attempt){
-    const id=$('lab-transfer-lot').value,grams=Number($('lab-transfer-grams').value);
-    const lot=state.medranoDispensarioLots.find(l=>l.id===id);
-    if(!lot||!Number.isFinite(grams)||grams<=0||grams>Number(lot.gramos_actual)-medranoTotalReserved('flores',id,null))throw new Error('Ingresá una cantidad que no supere los gramos libres de reservas.');
-    if(!confirm(`¿Enviar ${formatGrams(grams)} del lote ${lot.codigo_lote} a Laboratorio?`))return;
-    attempt={p_solicitud:crypto.randomUUID(),p_lote_id:id,p_gramos:grams};
+    const used=new Set(),summary=[];
+    const items=labTransferFields().map(([select,quantity],i)=>{
+      const id=select.value,grams=Number(quantity.value);
+      const lot=state.medranoDispensarioLots.find(l=>l.id===id);
+      if(!lot)throw new Error('Elegí el lote de la fila '+(i+1)+'.');
+      if(used.has(id))throw new Error('Hay un lote repetido. Sumá los gramos en una sola fila.');
+      used.add(id);
+      if(!Number.isFinite(grams)||grams<=0||grams!==Math.round(grams*100)/100||!(grams<=labTransferFree(lot)))throw new Error(`Lote ${lot.codigo_lote} · Ingresá una cantidad positiva con hasta dos decimales que no supere los gramos libres de reservas.`);
+      summary.push(lot.codigo_lote+' · '+formatGrams(grams));
+      return {p_solicitud:crypto.randomUUID(),p_lote_id:id,p_gramos:grams};
+    });
+    if(!confirm('¿Enviar a Laboratorio?\n'+summary.join('\n')+'\nTotal · '+formatGrams(items.reduce((n,x)=>n+x.p_gramos,0))))return;
+    attempt=items.length===1?items[0]:{p_items:items};
     localStorage.setItem(medranoTransferKey(),JSON.stringify(attempt));
   }
-  $('lab-transfer-lot').disabled=$('lab-transfer-grams').disabled=true;
-  $('save-lab-transfer').textContent='Confirmar envío pendiente';
-  const q=await db.rpc('enviar_flores_laboratorio_v89',attempt);
+  updateLabTransferForm(true);
+  const q=await db.rpc(attempt.p_items?'enviar_lotes_laboratorio_v110':'enviar_flores_laboratorio_v89',attempt);
   if(q.error){
-    if(/^[0-9A-Z]{5}$/.test(q.error.code||'')&&!/^(08|57)/.test(q.error.code)){
+    if((/^[0-9A-Z]{5}$/.test(q.error.code||'')&&!/^(08|57)/.test(q.error.code))||q.error.code==='PGRST202'){
       localStorage.removeItem(medranoTransferKey());
-      $('lab-transfer-lot').disabled=$('lab-transfer-grams').disabled=false;
-      $('save-lab-transfer').textContent='Enviar a laboratorio';
+      updateLabTransferForm(false);
+      if(q.error.code==='PGRST202'&&attempt.p_items)throw new Error('Falta habilitar el envío múltiple en Supabase. Ejecutá Envio_Multiple.sql.');
       throw q.error;
     }
     throw new Error('El envío quedó por confirmar. Reintentá desde este formulario.');
@@ -4647,7 +4695,7 @@ const helpSections={
     'Stock Medrano':{
       'Dispensario y mostrador':"El saldo físico incluye lo reservado. El disponible indica cuánto queda libre para otras operaciones.\nEn Stock Medrano abrí Dispensario y elegí Flores o Mostrador.\nBuscá por nombre o lote. Comprobá tamaño, unidad y cantidades física, reservada y disponible.\nSi hay una diferencia, revisá los movimientos y las comandas pendientes del mismo artículo.\nSi hay 12 unidades físicas y 5 reservadas, quedan 7 libres. Para un conteo físico incluí las 5 que todavía están en el lugar.",
       'Recepciones desde Palestina':"Una transferencia en viaje todavía requiere que Medrano confirme lo que recibió.\nBuscá el envío en Recepciones pendientes y cotejá el código de cada lote con el material recibido.\nIngresá la cantidad real de cada partida. Revisá cualquier diferencia con lo enviado antes de confirmar.\nComprobá el ingreso en el stock de destino y comunicá las diferencias a Palestina para su revisión.\nSi el envío ya no figura en pendientes, revisá los movimientos antes de agregar stock a mano. Podría estar recibido.",
-      'Traslados internos':"El envío y la recepción son dos pasos del mismo traslado entre Dispensario y Laboratorio.\nEn Dispensario ubicá el lote de flores y revisá los gramos disponibles.\nRegistrá el envío a Laboratorio. En destino abrí las recepciones pendientes y comprobá el código y el peso real.\nConfirmá la recepción y compará los movimientos de ambos sectores.\nSi ya salió de origen y todavía no aparece disponible en destino, buscá el traslado en viaje antes de repetirlo.",
+      'Traslados internos':"El envío y la recepción son dos pasos del mismo traslado entre Dispensario y Laboratorio.\nEn Dispensario ubicá el lote de flores y revisá los gramos disponibles.\nIndicá los gramos y usá «+ Agregar lote» para incluir otras genéticas. Revisá el total y enviá todo junto. Si falla un lote se cancela todo el envío. Confirmá cada lote por separado en Laboratorio. En destino abrí las recepciones pendientes y comprobá el código y el peso real.\nConfirmá la recepción y compará los movimientos de ambos sectores.\nSi ya salió de origen y todavía no aparece disponible en destino, buscá el traslado en viaje antes de repetirlo.",
       'Laboratorio':"El inventario separa materiales, productos intermedios y productos terminados. Cada lote conserva su propio saldo.\nAbrí Stock Medrano → Laboratorio y elegí la categoría. Para otros preparados entrá en Cremas y otros preparados.\nBuscá el producto por nombre o lote. Compará la unidad y el disponible con el trabajo o pedido.\nEn los productos elaborados tocá Trazabilidad para consultar el trabajo, la fecha y los insumos registrados.\nEn registros anteriores puede aparecer el lote actual del insumo. Si falta una producción vinculada, consultá los movimientos antes de sacar conclusiones.",
       'Mínimos y reposición':"Las alertas de stock permiten identificar artículos que requieren revisión antes de reponer.\nEn Hoy de Medrano localizá las alertas de stock y verificá el sector.\nRevisá los mínimos configurados y comprobá que cada valor esté en la unidad del producto.\nCompará el saldo con las reservas y los traslados pendientes antes de decidir la reposición.\nSi no aparecen alertas, comprobá que haya mínimos configurados. Un artículo sin mínimo puede necesitar revisión igualmente.",
       'Control físico':"El control compara el recuento real con el saldo registrado y permite consultar las diferencias por sector.\nAbrí Control físico y filtrá por sector. Tocá el encabezado de una columna para ordenar la lista.\nIdentificá cada lote y cargá lo contado en la unidad indicada. Incluí las reservas que todavía están físicamente presentes.\nRevisá las diferencias y el motivo antes de confirmar. Consultá el control guardado en el historial.\nSi hubo movimientos durante el conteo, actualizá los datos y volvé a contar los artículos afectados. No uses cero para una fila que todavía no revisaste.",
