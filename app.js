@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.114';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.115';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.114';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.115';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.114';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.115';
 
-const APP_VERSION='3.26.114';
+const APP_VERSION='3.26.115';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -2768,6 +2768,76 @@ async function confirmMedranoPayment(){
   state.pendingMedranoPayment=null;closeDialog('medrano-payment-dialog');await refreshMedranoModules('orders','cash','patients');
 }
 
+function medranoPickupCode(order){
+  return String(order.id).replaceAll('-','').slice(0,8).toUpperCase();
+}
+function pickupTicket(order,{fullName=false,details=false}={}){
+  const name=(order.nombre_paciente||order.paciente_nombre||'').trim();
+  const initials=name.split(/\s+/).filter(Boolean).map(word=>word[0].toUpperCase()+'.').join(' ');
+  const identity=(fullName?name:initials)||'Sin nombre';
+  const code=escapeHtml(medranoPickupCode(order));
+  const date=order.fecha?parse(order.fecha).toLocaleDateString('es-AR'):'';
+  const lines=order.multiple?(order.items||[]):[{nombre:order.producto,cantidad:order.cantidad,unidad:order.unidad}];
+  const products=details?lines.map(item=>{
+    const qty=item.cantidad==null?'':[Number(item.cantidad).toLocaleString('es-AR',{maximumFractionDigits:6}),item.unidad].filter(Boolean).join(' ');
+    const trace=order.multiple?medranoOrderItemTrace(item):'';
+    const recipe=order.multiple?medranoCustomOilRecipeText(item):'';
+    const pending=item.pedido_laboratorio&&(!item.origen_id||medranoPreparationState(item)!=='listo');
+    const name=order.multiple?medranoOrderItemName(item):item.nombre;
+    return `<li><b>${escapeHtml(name||'Producto')}</b>${qty?`<strong>${escapeHtml(qty)}</strong>`:''}${[recipe,trace].filter(Boolean).map(v=>`<small>${escapeHtml(v)}</small>`).join('')}${pending?'<b>Preparación pendiente</b>':''}</li>`;
+  }).join(''):'';
+  return `<article><header>MEDRANO · RETIRO</header><h1>${escapeHtml(identity)}</h1><div class="number">#${code}</div><div>Comanda del ${escapeHtml(date)}</div>${products?`<ul>${products}</ul>`:''}<footer>Verificar el pedido en la app antes de entregar.</footer></article>`;
+}
+function openPickupPrint(order){
+  if(!canManageMedrano()||!order||order.eliminada_at||order.dispensada_at)return;
+  const modal=document.createElement('dialog');
+  modal.className='dialog';
+  modal.innerHTML=`<h3>Imprimir comanda</h3>
+    <label class="field-label">Papel<select class="text-input"><option value="72">Ticket de 80 mm</option><option value="48">Ticket de 58 mm</option><option value="100">Hoja A4 · etiqueta para recortar</option></select></label>
+    <div style="display:grid;gap:8px;margin:12px 0">
+      <label><input type="checkbox" data-full> Mostrar nombre completo</label>
+      <label><input type="checkbox" data-products> Incluir productos, cantidades y lotes</label>
+    </div>
+    <iframe title="Vista previa de la comanda" style="width:100%;height:32vh;border:0;background:white;border-radius:8px"></iframe>
+    <p class="muted">Elegí el mismo papel en la impresora. Desactivá encabezados y pies de página. Imprimir no cobra ni entrega el pedido.</p>
+    <menu><button type="button" class="secondary" data-close>Cerrar</button><button type="button" class="primary" data-print>Imprimir</button></menu>`;
+  document.body.append(modal);
+  modal.onclose=()=>modal.remove();
+  modal.querySelector('[data-close]').onclick=()=>modal.close();
+  const frame=modal.querySelector('iframe'),paper=modal.querySelector('select');
+  try{paper.value=localStorage.getItem('rainbows.papel.retiro')||'72'}catch{}
+  if(!paper.value)paper.value='72';
+  const doc=frame.contentDocument;
+  doc.documentElement.lang='es';
+  doc.title='Comanda de retiro';
+  const style=doc.createElement('style');doc.head.append(style);
+  let printedMarkup;
+  function markup(current){
+    return pickupTicket(current,{fullName:modal.querySelector('[data-full]').checked,details:modal.querySelector('[data-products]').checked});
+  }
+  function preview(){
+    const width=Number(paper.value);
+    style.textContent=`@page{margin:${width===100?'10mm':'0'}}*{box-sizing:border-box}body{margin:0;background:white;color:black;font:11pt/1.3 Arial,sans-serif}
+      article{width:${width}mm;max-width:100%;padding:3mm 2mm;text-align:center;overflow-wrap:anywhere;margin:0 auto}
+      header{font-size:9pt;letter-spacing:1.5px;font-weight:bold}h1{font-size:16pt;line-height:1.15;margin:2mm 0}
+      .number{font:bold 17pt monospace;margin:2mm 0}ul{list-style:none;padding:0;text-align:left;margin:3mm 0}
+      li,footer{border-top:1px dashed black;padding:2mm 0;break-inside:avoid}strong,small{display:block}small,footer{font-size:9pt}
+      footer{margin-top:2mm;padding-bottom:0} @media print{article{${width===100?'margin:0;border:1px dashed #333; padding:5mm;':''}}}`;
+    printedMarkup=markup(order);
+    doc.body.innerHTML=printedMarkup;
+  }
+  modal.onchange=preview;
+  modal.querySelector('[data-print]').onclick=()=>{
+    const current=findEditableMedranoOrder(order.id);
+    if(!canManageMedrano()||!current||current.eliminada_at||current.dispensada_at||current.revision_edicion!==order.revision_edicion||markup(current)!==printedMarkup){
+      modal.close();alert('La comanda cambió o ya no está disponible. Revisala antes de imprimir.');return;
+    }
+    try{localStorage.setItem('rainbows.papel.retiro',paper.value)}catch{}
+    try{frame.contentWindow.focus();frame.contentWindow.print()}
+    catch{alert('No se pudo abrir la impresión. Probá desde el navegador de la PC.')}
+  };
+  preview();modal.showModal();
+}
 function medranoOrderOptionsHtml(order){
   if(order.multiple&&order.dispensada_at)return '';
   const safeId=escapeHtml(order.id);
@@ -2787,7 +2857,7 @@ function medranoOrderActionsHtml(order,area='administracion'){
   const paymentPending=order.multiple&&!paid&&!historical;
   const disabledReason=!physicalStock||!labReady?'Aceite a pedido pendiente de producción':paymentPending?'Administración debe confirmar el cobro':!canDispense?'La dispensa se confirma desde Administración o Dispensario':'';
   const dispenseDisabled=dispensed||Boolean(disabledReason);
-  return `<div class="medrano-order-actions">${payment}${(!physicalStock||!labReady)&&!dispensed?'<span class="preparation-badge preparation-pendiente">Pendiente de producción</span>':''}${paymentPending&&area==='dispensario'?'<span class="preparation-badge preparation-pendiente">Esperando cobro de Administración</span>':''}<label class="medrano-order-dispensed"><input type="checkbox" data-dispense-medrano-order="${safeId}" ${dispensed?'checked ':''}${dispenseDisabled?`disabled${disabledReason?` title="${escapeHtml(disabledReason)}"`:''}`:''}><span>Dispensada</span></label>${medranoOrderOptionsHtml(order)}</div>`;
+  return `<div class="medrano-order-actions">${!dispensed&&!order.eliminada_at?`<button type="button" class="secondary compact-button" data-print-pickup="${safeId}">Imprimir</button>`:''}${payment}${(!physicalStock||!labReady)&&!dispensed?'<span class="preparation-badge preparation-pendiente">Pendiente de producción</span>':''}${paymentPending&&area==='dispensario'?'<span class="preparation-badge preparation-pendiente">Esperando cobro de Administración</span>':''}<label class="medrano-order-dispensed"><input type="checkbox" data-dispense-medrano-order="${safeId}" ${dispensed?'checked ':''}${dispenseDisabled?`disabled${disabledReason?` title="${escapeHtml(disabledReason)}"`:''}`:''}><span>Dispensada</span></label>${medranoOrderOptionsHtml(order)}</div>`;
 }
 
 function findEditableMedranoOrder(orderId){
@@ -2795,6 +2865,7 @@ function findEditableMedranoOrder(orderId){
 }
 
 function bindMedranoOrderActions(){
+  app.querySelectorAll('[data-print-pickup]').forEach(b=>b.onclick=()=>openPickupPrint(findEditableMedranoOrder(b.dataset.printPickup)));
   app.querySelectorAll('[data-pay-medrano-order]').forEach(button=>button.onclick=()=>{const order=findEditableMedranoOrder(button.dataset.payMedranoOrder);if(order)openMedranoPaymentDialog(order)});
   app.querySelectorAll('[data-edit-medrano-order]').forEach(button=>button.onclick=()=>{
     const order=findEditableMedranoOrder(button.dataset.editMedranoOrder);
@@ -2964,7 +3035,7 @@ function renderMedranoOrders(medranoNav,bindModuleNav){
       <tbody>${rows.length?rows.map(o=>`<tr>
         <td>${medranoOrderProductCell(o)}</td>
         <td data-sort-value="${Number(o.tokens_total)||0}">${medranoOrderTokensCell(o)}</td>
-        <td>${escapeHtml(o.nombre_paciente||'—')}</td>
+        <td>${escapeHtml(o.nombre_paciente||'—')}<br><strong>#${escapeHtml(medranoPickupCode(o))}</strong></td>
         <td data-sort-value="${escapeHtml(o.fecha||'')}">${o.fecha?parse(o.fecha).toLocaleDateString('es-AR'):'—'}</td>
         <td data-sort-value="${escapeHtml(o.pagada_at||'')}">${escapeHtml(medranoOrderPaidAt(o))}</td>
         ${canManageMedrano()?`<td>${medranoOrderActionsHtml(o,'administracion')}</td>`:''}
@@ -3001,7 +3072,7 @@ function renderMedranoDispensary(medranoNav,bindModuleNav){
   const pending=(state.medranoOrders||[]).filter(order=>order.requiere_cierre!==false&&!order.dispensada_at);
   const events=dispensaryEvents(dateKey);
   app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><h2>Dispensario</h2><p class="muted">${parse(dateKey).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><div class="dispensary-head-actions">${canManageMedrano()&&state.medranoStockReady?'<button id="dispensary-new-movement" class="primary compact-button" type="button">+ Crear movimiento</button>':''}<button id="dispensary-history" class="secondary compact-button" type="button">Historial de Dispensario</button></div></section>
-    <section class="panel stock-detail-panel"><div class="stock-section-head"><div><h3 class="status-heading-pending">Comandas pendientes</h3><p class="muted">${pending.length} pendiente${pending.length===1?'':'s'} · Permanecen hasta dispensarlas o eliminarlas.</p></div></div><div class="stock-table-wrap"><table class="stock-table medrano-orders-table"><thead><tr><th>Fecha</th><th>Producto</th><th>Tokens</th><th>Paciente</th><th>Pagada el</th>${canManageMedrano()?'<th>Estado y acciones</th>':''}</tr></thead><tbody>${pending.length?pending.map(o=>`<tr><td>${o.fecha?parse(o.fecha).toLocaleDateString('es-AR'):'—'}</td><td>${medranoOrderProductCell(o)}</td><td>${medranoOrderTokensCell(o)}</td><td>${escapeHtml(o.nombre_paciente||'—')}</td><td>${escapeHtml(medranoOrderPaidAt(o))}</td>${canManageMedrano()?`<td>${medranoOrderActionsHtml(o,'dispensario')}</td>`:''}</tr>`).join(''):`<tr><td colspan="${canManageMedrano()?6:5}" class="muted">No hay comandas pendientes.</td></tr>`}</tbody></table></div></section>
+    <section class="panel stock-detail-panel"><div class="stock-section-head"><div><h3 class="status-heading-pending">Comandas pendientes</h3><p class="muted">${pending.length} pendiente${pending.length===1?'':'s'} · Permanecen hasta dispensarlas o eliminarlas.</p></div></div><div class="stock-table-wrap"><table class="stock-table medrano-orders-table"><thead><tr><th>Fecha</th><th>Producto</th><th>Tokens</th><th>Paciente</th><th>Pagada el</th>${canManageMedrano()?'<th>Estado y acciones</th>':''}</tr></thead><tbody>${pending.length?pending.map(o=>`<tr><td>${o.fecha?parse(o.fecha).toLocaleDateString('es-AR'):'—'}</td><td>${medranoOrderProductCell(o)}</td><td>${medranoOrderTokensCell(o)}</td><td>${escapeHtml(o.nombre_paciente||'—')}<br><strong>#${escapeHtml(medranoPickupCode(o))}</strong></td><td>${escapeHtml(medranoOrderPaidAt(o))}</td>${canManageMedrano()?`<td>${medranoOrderActionsHtml(o,'dispensario')}</td>`:''}</tr>`).join(''):`<tr><td colspan="${canManageMedrano()?6:5}" class="muted">No hay comandas pendientes.</td></tr>`}</tbody></table></div></section>
     <section class="panel stock-detail-panel" data-stock-table-tools><div class="stock-section-head"><div><h3 class="status-heading-completed">Comandas entregadas y movimientos de hoy</h3><p class="muted">${events.length} registro${events.length===1?'':'s'} · Mañana estarán en el historial.</p></div></div>${stockTableToolbar('Buscar por hora, tipo, producto, paciente o responsable...')}${dispensaryEventsTable(events,true)}</section>
     ${!state.medranoStockReady?'<section class="panel"><p class="muted">No se pudieron cargar los datos necesarios para crear movimientos.</p></section>':''}${medranoLoadIssueHtml(['medrano_laboratorio_stock','medrano_traslados_laboratorio','medrano_stock_historial','medrano_comandas_multiproducto','medrano_comandas_multiproducto_items'])}`;
   bindModuleNav();bindMedranoOrderActions();bindMedranoLoadRetry();bindStockTableTools(app);
@@ -4833,7 +4904,7 @@ const helpSections={
       'Pendientes':"Hoy reúne el trabajo abierto de varios sectores. Cada tarjeta cuenta un tipo de pendiente.\nEmpezá por las comandas pendientes de cobro y los productos en preparación.\nAbrí la tarjeta para consultar el detalle en su módulo. Revisá también los envíos en viaje.\nDespués de registrar la operación, volvé a Hoy y verificá qué queda por resolver.\nUna comanda puede estar pagada y seguir en preparación. Para estar lista para entregar necesita también stock y preparación completos."
     },
     Administración:{
-      Comandas:"Una comanda agrupa los productos de un paciente. Guardar, cobrar y entregar son momentos distintos.\nBuscá al paciente y comprobá sus datos. Elegí la fecha y agregá una línea por producto.\nEn cada línea elegí categoría, producto y lote. Verificá la unidad, el disponible y los tokens del pedido completo.\nGuardá y buscá la comanda en pendientes. Revisá el detalle antes de cobrarla.\nSi no aparece un producto, comprobá que tenga saldo libre, precio y la categoría correcta. Si se cortó la conexión, buscá primero la comanda por paciente.",
+      Comandas:"Una comanda agrupa los productos de un paciente. Guardar, cobrar y entregar son momentos distintos.\nBuscá al paciente y comprobá sus datos. Elegí la fecha y agregá una línea por producto.\nEn cada línea elegí categoría, producto y lote. Verificá la unidad, el disponible y los tokens del pedido completo.\nGuardá y buscá la comanda en pendientes. Tocá Imprimir para identificar el paquete con el código, las iniciales y la fecha. Podés incluir nombre completo o productos. Elegí el papel y confirmá la impresión. Revisá el detalle antes de cobrarla.\nSi no aparece un producto, comprobá que tenga saldo libre, precio y la categoría correcta. Si se cortó la conexión, buscá primero la comanda por paciente.",
       'Aceites a pedido':"Esta opción permite pedir una presentación que todavía debe preparar Laboratorio.\nEn la línea de la comanda elegí Aceites y Preparar a pedido.\nCompletá perfil, proporción, concentración, presentación, portador y cantidad de unidades. Cotejá el origen indicado en el pedido.\nRevisá los tokens antes de guardar y comprobá que el pedido figure en Laboratorio.\nEl porcentaje de Rosin identifica el origen para el precio. Si los valores por gramo difieren y falta ese dato, revisá el pedido antes de cotizar.",
       'Agregar productos':"La ficha comercial define cómo se identifica y cobra el producto. Las existencias se registran por separado.\nBuscá el nombre en Lista de precios y revisá la categoría y unidad de las coincidencias.\nPara un alta manual tocá Agregar producto. Completá nombre, categoría, unidad y tokens por unidad.\nSi viene de una producción terminada, buscá primero la ficha automática. Revisá el lote en Stock Medrano.\nUn producto puede figurar en precios sin tener existencias. Evitá crear otra ficha para corregir la falta de stock.",
       'Historial y eliminadas':"El historial permite reconstruir una comanda anterior y consultar por qué se eliminó.\nEn Comandas abrí el historial y seleccioná el día correspondiente.\nBuscá al paciente y compará los productos, el total y el estado con el comprobante.\nSi no aparece, abrí Eliminadas y revisá el motivo registrado.\nAntes de volver a cargar una comanda que parecía perdida, comprobá también los pendientes y la fecha elegida.",
@@ -4844,7 +4915,7 @@ const helpSections={
       'Lista de precios':"Los precios se expresan en tokens por unidad. Los aceites finales con origen identificado usan el valor por gramo de cada resina.\nBuscá la ficha y revisá si se cobra por gramo, mililitro o unidad. Usá Sin precio para localizar pendientes.\nEn las filas editables ingresá los tokens y guardá. Rosin y Resina BHO tienen valores independientes. En aceites revisá el origen del lote.\nEn fichas compatibles usá Compartir precio para seguir otra tarifa. Cambiar vínculo y Precio independiente conserva el último valor al separar las fichas.\nAl cambiar una tarifa revisá las comandas pendientes sin pagar. Las ya pagadas conservan el importe cobrado."
     },
     Dispensario:{
-      'Entregar una comanda':"La dispensa confirma la entrega física y descuenta las cantidades de los lotes correspondientes.\nBuscá al paciente y abrí el detalle de la comanda. Compará productos, tamaños, lotes y cantidades con lo que vas a entregar.\nVerificá que esté pagada y que todos los artículos de laboratorio estén listos y vinculados a stock.\nAl entregar, marcá Dispensada y comprobá la salida en Movimientos.\nSi falta un solo artículo, revisá la preparación de esa línea. Evitá descontar el producto con un ajuste mientras la comanda siga pendiente.",
+      'Entregar una comanda':"Para retiros posteriores tocá Imprimir en la comanda pendiente. Compará el código de la etiqueta con el que aparece junto al paciente y verificá la identidad y el pago en la app. Si el pedido cambia, reemplazá la etiqueta. La dispensa confirma la entrega física y descuenta las cantidades de los lotes correspondientes.\nBuscá al paciente y abrí el detalle de la comanda. Compará productos, tamaños, lotes y cantidades con lo que vas a entregar.\nVerificá que esté pagada y que todos los artículos de laboratorio estén listos y vinculados a stock.\nAl entregar, marcá Dispensada y comprobá la salida en Movimientos.\nSi falta un solo artículo, revisá la preparación de esa línea. Evitá descontar el producto con un ajuste mientras la comanda siga pendiente.",
       'Historial':"El historial de Dispensario permite comprobar una entrega anterior sin volver a procesar el pedido.\nAbrí Historial y buscá la fecha de entrega.\nIdentificá al paciente y compará la comanda, sus artículos y las cantidades.\nPara investigar una diferencia, cotejá el lote entregado con el historial de movimientos de stock.\nSi solo encontrás el cobro, buscá también en las comandas pendientes. El pago puede haberse registrado antes de la entrega."
     },
     Laboratorio:{
