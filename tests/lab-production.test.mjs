@@ -85,3 +85,15 @@ test('la carga de materiales usa su clave compuesta y no una columna id inexiste
   assert.equal(result.data.length,1);
   assert.deepEqual(orders,['created_at','trabajo_id','stock_id','created_at','trabajo_id','stock_id']);
 });
+
+test('el historial muestra el lote del resultado final y no el del insumo',()=>{
+  const code=app.slice(app.indexOf('const medranoJobTypes='),app.indexOf('function renderMedrano(){'));
+  const state={medranoLabItems:[{id:'entrada',lote:'F1C10'},{id:'salida',lote:'CR26-001'}],medranoLabMaterials:[],perfiles:[]};
+  const ui={state,escapeHtml:String,canManageMedrano:()=>false};
+  vm.runInNewContext(code,ui);
+  const job={id:'prueba',producto:'Crema',tipo:'crema',estado:'finalizado',resultado_stock_id:'salida',produccion_controlada:true,resultado_metadata:{}};
+  const html=ui.medranoLabJobRows([job]);
+  assert.match(html,/Lote CR26-001/);
+  assert.doesNotMatch(html,/F1C10/);
+  assert.doesNotMatch(ui.medranoLabJobRows([{...job,estado:'pendiente'}]),/CR26-001/);
+});
