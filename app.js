@@ -1,11 +1,11 @@
-import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.112';
+import {createPalestinaPayrollController} from './palestina-payroll.js?v=3.26.113';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6/+esm';
 
-import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.112';
+import {supplyUnit,supplyNumber,convertSupply,supplyName,recipeMaterials,consumptionPayload} from './supply-consumption.js?v=3.26.113';
 
-import {createPalestinaCashController} from './palestina-cash.js?v=3.26.112';
+import {createPalestinaCashController} from './palestina-cash.js?v=3.26.113';
 
-const APP_VERSION='3.26.112';
+const APP_VERSION='3.26.113';
 const db=createClient('https://fplbxirsbwruazvygciu.supabase.co','sb_publishable_y7EwYjE0W5SEIlumNdQpzw_PBlnkWOt');
 const rules=[
 {name:'Flora 1',type:'flora',transplant:'2026-04-29',floraStart:'2026-05-20',automaticIrrigation:true},
@@ -3026,9 +3026,18 @@ function oilPriceRows(product,common){
   }
   if(!lots.length)return [common];
   if(!dimensions&&!lots.some(lot=>lot.concentracion_denominador>1&&lot.presentacion_cantidad>0))return [common];
-  return lots.map(lot=>({...common,automatic:true,lotId:lot.id,share:lot.rosin_pct,
-    name:[common.name,lot.lote,resinLabel(lot.rosin_pct)].filter(Boolean).join(' · '),
-    tokens:Number(lot.tokens_por_unidad)||0}));
+  const groups=new Map();
+  for(const lot of lots){
+    const key=lot.rosin_pct==null?lot.id:JSON.stringify([Number(lot.rosin_pct),Number(lot.tokens_por_unidad),lot.concentracion_denominador,lot.presentacion_cantidad,lot.presentacion_unidad,lot.perfil_cannabinoide,lot.proporcion_cannabinoides]);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(lot);
+  }
+  return [...groups.values()].map(group=>{
+    const lot=group[0];
+    return {...common,automatic:true,lotId:lot.id,share:lot.rosin_pct,
+      name:[common.name,resinLabel(lot.rosin_pct),lot.rosin_pct==null?lot.lote:null].filter(Boolean).join(' · '),
+      lots:group.map(x=>x.lote||'Sin lote'),tokens:Number(lot.tokens_por_unidad)||0};
+  });
 }
 const medranoCatalogCategoryLabels={resina:'Resina',aceites:'Aceites',cremas:'Cremas y otros preparados',capsulas:'Cápsulas',mostrador:'Mostrador'};
 function medranoTokenPriceRows(){
@@ -3294,10 +3303,17 @@ function renderMedranoPriceList(medranoNav,bindModuleNav){
   $('screen-title').textContent='Lista de precios';
   if(!state.medranoPriceListReady){app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2></div></section><section class="panel error-panel"><strong>Falta actualizar el catálogo de productos.</strong><p>Aplicá la migración V3.25.1 en Supabase y luego tocá Reintentar.</p><button id="medrano-retry-load" class="primary compact-button" type="button">Reintentar</button></section>`;bindModuleNav();$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};bindMedranoLoadRetry();return}
   const drafts=capturePriceDrafts();
-  const prices=medranoTokenPriceRows(),editable=currentRole()==='administrador';
+  const allPrices=medranoTokenPriceRows(),editable=currentRole()==='administrador';
+  const parents=new Map(allPrices.filter(p=>!p.parent).map(p=>[p.id,p]));
+  const prices=allPrices.filter(p=>{
+    const parent=parents.get(p.parent);
+    if(!parent||!parent.active||!p.active||p.tokens!==parent.tokens||!(p.tokens>0))return true;
+    (parent.variants??=[]).push(p);
+    return false;
+  });
   app.innerHTML=`${medranoNav}<section class="panel stock-page-head"><div><button id="medrano-prices-back" class="secondary compact-button" type="button">← Administración</button><h2>Lista de precios</h2><p class="muted">Catálogo central · 1 Token = $1.000 · Rosin y BHO tienen precios por gramo independientes. Los productos nuevos elaborados aparecen automáticamente como “Sin precio” salvo que tengan cálculo automático. Los aceites se calculan por lote. Sin lote se muestran las dos referencias puras.</p></div>${editable?'<button id="medrano-catalog-add" class="primary compact-button" type="button">+ Agregar producto</button>':''}</section>
   <p id="price-feedback" role="status">${editable?'Ingresá los tokens con coma o punto y tocá Guardar en la misma fila.':'Solo Administración puede modificar los precios.'}</p>
-  <section data-price-owner="${escapeHtml(state.session?.user?.id||'')}" class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.parent?`<br>Precio de ${escapeHtml(state.medranoProductCatalog.find(c=>c.id===p.parent)?.nombre||'otra ficha')}`:''}${editable&&p.parent?`<br><button class="secondary compact-button" data-price-source="${escapeHtml(p.parent)}">Ir al precio principal</button>`:''}${editable&&['cremas' ,'capsulas'].includes(p.type)?`<br><button type="button" class="secondary compact-button" data-link-rate="${escapeHtml(p.id)}">${p.parent?'Cambiar vínculo':'Compartir precio'}</button>`:''}${editable&&p.lotId&&p.share==null?`<br><button type="button" class="secondary compact-button" data-oil-source="${escapeHtml(p.lotId)}">Indicar origen</button>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic||p.parent||!editable?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="text" inputmode="decimal" autocomplete="off" aria-label="Tokens de ${escapeHtml(p.name)}" value="${String(p.tokens).replace('.',',')}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span><br><small>Depende de Rosin y Resina BHO</small>':!editable||p.parent?'':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
+  <section data-price-owner="${escapeHtml(state.session?.user?.id||'')}" class="panel stock-detail-panel" data-stock-table-tools>${stockTableToolbar('Buscar por categoría, producto o unidad...')}<div class="stock-table-wrap"><table class="stock-table"><thead><tr><th data-sort-type="text">Categoría</th><th data-sort-type="text">Producto</th><th data-sort-type="text">Unidad</th><th data-sort-type="number">Tokens por unidad</th><th data-sort-type="number">Equivalente</th><th>Estado</th><th></th></tr></thead><tbody>${prices.length?prices.map(p=>`<tr><td>${escapeHtml(p.category)}</td><td><strong>${escapeHtml(p.name)}</strong>${p.lots?.length?`<details><summary>${p.lots.length} ${p.lots.length===1?'lote':'lotes'}</summary>${p.lots.map(escapeHtml).join(' · ')}</details>`:''}${p.variants?.length?`<details><summary>Fichas vinculadas (${p.variants.length})</summary>${p.variants.map(v=>`<div>${escapeHtml(v.name)} ${editable?`<button type="button" class="secondary compact-button" data-link-rate="${escapeHtml(v.id)}">Cambiar vínculo</button>`:''}</div>`).join('')}</details>`:''}${p.parent?`<br>Precio de ${escapeHtml(state.medranoProductCatalog.find(c=>c.id===p.parent)?.nombre||'otra ficha')}`:''}${editable&&p.parent?`<br><button class="secondary compact-button" data-price-source="${escapeHtml(p.parent)}">Ir al precio principal</button>`:''}${editable&&['cremas' ,'capsulas'].includes(p.type)?`<br><button type="button" class="secondary compact-button" data-link-rate="${escapeHtml(p.id)}">${p.parent?'Cambiar vínculo':'Compartir precio'}</button>`:''}${editable&&p.lotId&&p.share==null?`<br><button type="button" class="secondary compact-button" data-oil-source="${escapeHtml(p.lotId)}">Indicar origen</button>`:''}</td><td>${escapeHtml(p.unit)}</td><td data-sort-value="${p.tokens}">${p.automatic||p.parent||!editable?`<strong>${formatTokens(p.tokens)}</strong>`:`<input class="text-input token-price-input" data-token-price type="text" inputmode="decimal" autocomplete="off" aria-label="Tokens de ${escapeHtml(p.name)}" value="${String(p.tokens).replace('.',',')}">`}</td><td data-token-money data-sort-value="${p.tokens*1000}">${formatMoney(p.tokens*1000)}</td><td>${p.active?(p.tokens>0?'Activo':'Sin precio'):'Inactivo'}</td><td>${p.automatic?'<span class="preparation-badge preparation-listo">Automático</span><br><small>Depende de Rosin y Resina BHO</small>':!editable||p.parent?'':`<button class="secondary compact-button" type="button" data-save-token-price data-token-type="${escapeHtml(p.type)}" data-token-id="${escapeHtml(p.id)}" data-token-size="${escapeHtml(p.size||'')}">Guardar</button>`}</td></tr>`).join(''):'<tr data-empty-row="1"><td colspan="7">No hay productos cargados.</td></tr>'}</tbody></table></div></section>`;
   bindModuleNav();bindStockTableTools(app);$('medrano-prices-back').onclick=()=>{state.medranoView='administracion';render()};if(editable)$('medrano-catalog-add').onclick=openMedranoCatalogDialog;
   if(prices.some(p=>p.active&&!(p.tokens>0))){
     const search=app.querySelector('[data-stock-search]');
@@ -3717,15 +3733,42 @@ function openLabProductionFinish(job){
   field.oninput=()=>{loss.hidden=!(job.tipo==='aceite_base'&&Number(field.value)>0&&Number(field.value)<Number(job.resultado_metadata?.volumen_teorico))};
   const named=['crema','capsulas','aceite_final','otra_produccion'].includes(job.tipo);
   $('formula-finish').hidden=!named;
-  const alias=$('formula-alias'),match=$('formula-match');
-  alias.value='';alias.disabled=false;
+  const alias=$('formula-alias'),match=$('formula-match'),choice=$('formula-product'),confirmButton=$('lab-production-finish-confirm');
+  alias.value='';alias.disabled=true;alias.parentElement.hidden=true;
+  choice.replaceChildren();choice.disabled=true;choice.onchange=null;
+  const request={job};
+  state.commercialChoice=request;
+  confirmButton.disabled=named;
   if(named){
-    match.textContent='Buscando la fórmula en el catálogo…';
-    db.rpc('consultar_formula_v106',{p_id:job.id}).then(({data,error})=>{
-      if(state.finishMedranoLabJob!==job)return;
-      match.textContent=error?'La fórmula se verificará al guardar.':data?'Ya existe «'+data+'». Se conservará la ficha y se agregará otro lote.':'Nueva fórmula. Si el nombre automático ya existe se agregará un código para diferenciarla.';
-      if(data){alias.value=data;alias.disabled=true}
-    });
+    match.textContent='Buscando productos compatibles…';
+    db.rpc('opciones_producto_v113',{p_id:job.id}).then(({data,error})=>{
+      if(state.commercialChoice!==request||state.finishMedranoLabJob!==job)return;
+      if(error||!data?.clave){
+        match.textContent=error?.code==='PGRST202'?'Falta instalar Productos_113.sql en Supabase.':error?.message||'No se pudo verificar el catálogo. Cerrá y volvé a intentar.';
+        return;
+      }
+      request.key=data.clave;
+      const options=data.opciones;
+      if(!data.exacta&&options.length)choice.add(new Option('Elegí un producto o creá uno nuevo',''));
+      for(const p of options){
+        const price=job.tipo==='aceite_final'?'Precio automático':Number(p.precio)>0?formatTokens(p.precio):'Sin precio';
+        choice.add(new Option(p.nombre+' · '+price,p.id));
+      }
+      if(!data.exacta)choice.add(new Option('+ Crear producto comercial','new'));
+      choice.disabled=!!data.exacta;
+      choice.value=data.exacta||(options.length?'':'new');
+      choice.onchange=()=>{
+        const selected=options.find(p=>p.id===choice.value);
+        const create=choice.value==='new';
+        alias.disabled=alias.parentElement.hidden=!create;
+        confirmButton.disabled=!choice.value;
+        match.textContent=data.exacta?'Esta fórmula ya está vinculada. Se agregará un lote al mismo producto.':
+          create?(options.length?'Se creará otra ficha. Usá un nombre distinto si el automático ya existe.':'No hay fichas compatibles con producción registrada. Se creará una nueva.'):
+          selected?'Se agregará un lote a «'+selected.nombre+'». Verificá que corresponda al mismo producto. Producción anterior: '+selected.referencia+'. Esta fórmula quedará vinculada para las próximas veces.':
+          'Encontramos productos compatibles. Compará la presentación y los ingredientes antes de elegir. Cada lote conserva su trazabilidad.';
+      };
+      choice.onchange();
+    }).catch(()=>{if(state.commercialChoice===request)match.textContent='No se pudo consultar el catálogo. Cerrá y volvé a intentar.'});
   }
   field.oninput();$('lab-production-finish-dialog').showModal();
 }
@@ -3744,7 +3787,14 @@ async function finishLabProduction(){
     if(args.p_concentracion<=1||args.p_motivo.length<3)throw new Error('Ingresá la concentración verificada y la explicación de la merma.');
   }
   const named=['crema','capsulas','aceite_final','otra_produccion'].includes(job.tipo);
-  const q=named?await db.rpc('cerrar_formula_v106',{...args,p_nombre:$('formula-alias').disabled?null:$('formula-alias').value.trim()||null}):loss?await db.rpc('finalizar_base_con_merma_v89',args):await db.rpc('finalizar_produccion_laboratorio',args);
+  if(named){
+    const choice=$('formula-product').value,selection=state.commercialChoice;
+    if(selection?.job!==job||!selection.key||!choice)throw new Error('Esperá la consulta y elegí el producto comercial.');
+    args.p_clave=selection.key;
+    args.p_producto=choice==='new'?null:choice;
+    args.p_nombre=choice==='new'?$('formula-alias').value.trim()||null:null;
+  }
+  const q=named?await db.rpc('cerrar_producto_v113',args):loss?await db.rpc('finalizar_base_con_merma_v89',args):await db.rpc('finalizar_produccion_laboratorio',args);
   if(q.error)throw q.error;
   closeDialog('lab-production-finish-dialog');state.finishMedranoLabJob=null;await refreshMedranoModules('laboratory','inventory','catalog','orders');
   if(named&&q.data&&!(Number(q.data.precio)>0))alert('Lote '+q.data.lote+' registrado. «'+q.data.nombre+'» quedó sin precio. Administración debe revisar la Lista de precios antes de usarlo en una comanda.');
@@ -4795,7 +4845,7 @@ const helpSections={
     },
     Laboratorio:{
       'Nueva producción':"Producción registra un trabajo que consume materiales y genera existencias. Para entregar un producto disponible usá el lote existente.\nEn Laboratorio tocá + Producción y elegí el tipo de trabajo. Para un pedido ya registrado abrilo desde su comanda.\nElegí los lotes y revisá las unidades de cada renglón. Controlá el resultado previsto antes de guardar.\nBuscá el trabajo en pendientes. Al guardar se reservan los materiales, incluso mientras el trabajo está en cola. Al finalizar se registra el resultado real.\nLos aceites base quedan como material intermedio. Para buscar un producto disponible para entrega, revisá el lote de producto final.",
-      'Otros preparados y precios':"Otro preparado permite registrar una categoría nueva y conservar la relación entre cada fórmula y sus lotes.\nEn + Producción elegí Otro preparado. Escribí o elegí la categoría y completá nombre, unidad y cantidad prevista.\nCargá cada lote una sola vez. Al finalizar revisá si la fórmula ya tiene ficha. Si es nueva podés indicar un nombre comercial.\nBuscá el lote en Stock → Laboratorio → Cremas y otros preparados. Filtrá por categoría y abrí Trazabilidad.\nRepetir la fórmula crea un lote bajo la misma ficha. Cambiar un ingrediente puede generar otra con precio pendiente. Verificá la tarifa antes de usarla en una comanda.",
+      'Otros preparados y precios':"Otro preparado permite registrar una categoría nueva y conservar la relación entre cada fórmula y sus lotes.\nEn + Producción elegí Otro preparado. Escribí o elegí la categoría y completá nombre, unidad y cantidad prevista.\nCargá cada lote una sola vez. Al finalizar, una fórmula conocida vuelve a su producto. Para una fórmula nueva, revisá las opciones compatibles y elegí un producto existente o creá otro. Vincular guarda la elección para futuras producciones.\nBuscá el lote en Stock → Laboratorio → Cremas y otros preparados. Filtrá por categoría y abrí Trazabilidad.\nCada lote guarda su trazabilidad. En Lista de precios, desplegá los lotes de aceite por origen o las fichas vinculadas. Para agrupar tarifas existentes de cremas o cápsulas usá Compartir precio. Verificá el importe antes de vincular.",
       'Trabajos y materiales':"Un trabajo pendiente se puede revisar antes de iniciarlo. Los materiales se reservan al guardar. Editar actualiza la reserva, iniciar la mantiene y cancelar la libera. El stock físico baja al finalizar.\nAbrí el detalle del trabajo y desplegá las materias primas. Cotejá el lote de cada renglón.\nCompará la cantidad requerida con el disponible libre de reservas. Si hace falta corregir, hacelo antes de iniciar.\nTocá Iniciar y comprobá el nuevo estado. Al terminar, ingresá el rendimiento real una sola vez.\nSi el stock físico parece suficiente pero el disponible es menor, consultá otros trabajos y comandas pendientes que usan el mismo lote.",
       'Pedidos del dispensario':"La preparación debe quedar vinculada al renglón del pedido para que Dispensario pueda reconocer el resultado.\nBuscá la comanda pendiente en Laboratorio y cotejá el paciente y la presentación de cada línea.\nSi ya hay producto reservado, verificá el lote. Si requiere elaboración, abrí la preparación desde esa línea.\nAl terminar revisá el estado de cada producto de la comanda y comprobá qué queda pendiente.\nCrear un trabajo suelto puede dejar existencias sin asociar al pedido. Si el lote existe pero la línea sigue pendiente, revisá la vinculación antes de repetir la producción.",
       'Finalización e historial':"El cierre descuenta los materiales y registra lo obtenido. El rendimiento real puede diferir de la cantidad prevista.\nAbrí el trabajo en proceso y compará el detalle con el registro del equipo.\nTocá Finalizar e ingresá la cantidad real en la unidad indicada. Si el formulario pide aclarar una diferencia, verificá los datos antes de seguir.\nBuscá el trabajo entre los finalizados de hoy o en Historial para días anteriores. Cotejá el lote obtenido y su trazabilidad.\nSi la pantalla tarda en actualizarse, revisá el historial y los movimientos antes de repetir la operación. Un trabajo cerrado no se vuelve a iniciar."
